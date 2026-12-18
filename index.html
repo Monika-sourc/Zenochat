@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="midnight">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -39,7 +39,7 @@
                     <label for="login-phone">Numéro de téléphone</label>
                     <div class="input-wrap">
                         <i class="fa-solid fa-phone"></i>
-                        <input type="tel" id="login-phone" placeholder="+229 97000000" autocomplete="tel" required>
+                        <input type="tel" id="login-phone" placeholder="+33 6 12 34 56 78" autocomplete="tel" required>
                     </div>
                 </div>
                 <div class="field">
@@ -57,17 +57,24 @@
             <!-- Inscription -->
             <form id="form-register" class="hidden">
                 <div class="field">
-                    <label for="reg-name">Nom complet</label>
+                    <label for="reg-firstname">Prénom</label>
                     <div class="input-wrap">
                         <i class="fa-solid fa-user"></i>
-                        <input type="text" id="reg-name" placeholder="Ex: Emmanuel Avogo" autocomplete="name" required>
+                        <input type="text" id="reg-firstname" placeholder="Jean" autocomplete="given-name" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="reg-lastname">Nom</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="reg-lastname" placeholder="Dupont" autocomplete="family-name">
                     </div>
                 </div>
                 <div class="field">
                     <label for="reg-phone">Numéro de téléphone</label>
                     <div class="input-wrap">
                         <i class="fa-solid fa-phone"></i>
-                        <input type="tel" id="reg-phone" placeholder="+229 97000000" autocomplete="tel" required>
+                        <input type="tel" id="reg-phone" placeholder="+33 6 12 34 56 78" autocomplete="tel" required>
                     </div>
                 </div>
                 <div class="field">
@@ -101,13 +108,16 @@
             </div>
 
             <div class="header-right">
-                <div class="header-user">
+                <div class="header-user" id="btn-open-settings" title="Paramètres">
                     <div class="avatar" id="my-avatar">?</div>
                     <div class="header-user-info">
                         <div class="header-user-name" id="my-name">...</div>
                         <div class="header-user-phone" id="my-phone">...</div>
                     </div>
                 </div>
+                <button class="btn-icon" id="btn-settings" type="button" title="Paramètres">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
                 <button class="btn-icon" id="btn-logout" type="button" title="Déconnexion">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </button>
@@ -115,9 +125,9 @@
         </header>
 
         <div class="new-chat-bar">
-            <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+229...)">
+            <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+33 6 12 34 56 78)">
             <button class="btn-new-chat" id="btn-lookup" type="button">
-                <i class="fa-solid fa-paper-plane"></i> Discuter
+                <i class="fa-solid fa-paper-plane"></i> <span>Discuter</span>
             </button>
         </div>
 
@@ -138,23 +148,228 @@
             <button class="btn-icon" id="btn-back-chat" type="button" title="Retour">
                 <i class="fa-solid fa-arrow-left"></i>
             </button>
-            <div class="avatar" id="chat-avatar">?</div>
-            <div class="chat-header-info">
-                <div class="chat-header-name" id="chat-name">...</div>
-                <div class="chat-header-status" id="chat-status">...</div>
+
+            <div class="chat-header-main" id="chat-header-clickable" title="Voir le profil">
+                <div class="avatar" id="chat-avatar">?</div>
+                <div class="chat-header-info">
+                    <div class="chat-header-name" id="chat-name">...</div>
+                    <div class="chat-header-status" id="chat-status">...</div>
+                </div>
+            </div>
+
+            <div class="chat-header-actions">
+                <button class="btn-icon" id="btn-audio-call" type="button" title="Appel audio">
+                    <i class="fa-solid fa-phone"></i>
+                </button>
+                <button class="btn-icon" id="btn-video-call" type="button" title="Appel vidéo">
+                    <i class="fa-solid fa-video"></i>
+                </button>
             </div>
         </header>
 
+        <!-- Barre d'édition de message -->
+        <div id="edit-bar" class="edit-bar hidden">
+            <i class="fa-solid fa-pen"></i>
+            <input type="text" id="edit-input" placeholder="Modifier le message...">
+            <button class="btn-icon" id="btn-edit-save" type="button" title="Enregistrer">
+                <i class="fa-solid fa-check"></i>
+            </button>
+            <button class="btn-icon" id="btn-edit-cancel" type="button" title="Annuler">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Barre d'enregistrement vocal -->
+        <div id="voice-rec-bar" class="voice-rec-bar hidden">
+            <span class="rec-dot"></span>
+            <span id="voice-rec-timer">0:00</span>
+            <span class="rec-label">Enregistrement vocal...</span>
+            <button class="btn-rec-cancel" id="btn-voice-cancel" type="button">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+            <button class="btn-rec-stop" id="btn-voice-stop" type="button">
+                <i class="fa-solid fa-paper-plane"></i> Envoyer
+            </button>
+        </div>
+
         <div class="messages-area" id="messages-area"></div>
 
-        <div class="chat-input-bar">
+        <!-- Menu d'action sur un message (modifier / supprimer) -->
+        <div id="msg-action-menu" class="msg-action-menu hidden">
+            <button id="btn-msg-edit" type="button">
+                <i class="fa-solid fa-pen"></i> Modifier
+            </button>
+            <button id="btn-msg-delete" type="button" class="danger">
+                <i class="fa-solid fa-trash"></i> Supprimer
+            </button>
+            <button id="btn-msg-cancel" type="button">
+                <i class="fa-solid fa-xmark"></i> Annuler
+            </button>
+        </div>
+
+        <div class="chat-input-bar" id="chat-input-bar">
+            <button class="btn-icon" id="btn-attach-media" type="button" title="Photo ou vidéo">
+                <i class="fa-solid fa-paperclip"></i>
+            </button>
+            <input type="file" id="input-media-file" accept="image/*,video/*" class="hidden">
+
             <textarea id="message-input" placeholder="Écrire un message..." rows="1"></textarea>
+
+            <button class="btn-icon" id="btn-voice-record" type="button" title="Message vocal">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+
             <button class="btn-send" id="btn-send" type="button" title="Envoyer">
                 <i class="fa-solid fa-paper-plane"></i>
             </button>
         </div>
 
     </section>
+
+    <!-- ================= PARAMÈTRES DU PROFIL ================= -->
+    <div class="modal-overlay hidden" id="settings-screen">
+        <div class="modal-sheet">
+            <div class="modal-sheet-header">
+                <h2><i class="fa-solid fa-gear"></i> Paramètres</h2>
+                <button class="btn-icon" id="btn-close-settings" type="button">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-sheet-body">
+                <div id="settings-feedback" class="settings-feedback hidden"></div>
+
+                <!-- Informations du profil -->
+                <div class="settings-block">
+                    <h3>Informations du profil</h3>
+                    <div class="field">
+                        <label for="set-firstname">Prénom</label>
+                        <input type="text" id="set-firstname" placeholder="Jean">
+                    </div>
+                    <div class="field">
+                        <label for="set-lastname">Nom</label>
+                        <input type="text" id="set-lastname" placeholder="Dupont">
+                    </div>
+                    <div class="field">
+                        <label for="set-phone">Numéro de téléphone</label>
+                        <input type="tel" id="set-phone" placeholder="+33 6 12 34 56 78">
+                    </div>
+                    <button class="btn-primary-full" id="btn-save-profile" type="button">
+                        <i class="fa-solid fa-check"></i> Enregistrer les modifications
+                    </button>
+                </div>
+
+                <!-- Photos de profil (max 5) -->
+                <div class="settings-block">
+                    <h3>Photos de profil <small>(max. 5)</small></h3>
+                    <div class="media-grid" id="avatars-list"></div>
+                    <input type="file" id="input-avatar-file" accept="image/*" class="hidden">
+                    <button class="btn-secondary-full" id="btn-add-avatar" type="button">
+                        <i class="fa-solid fa-plus"></i> Ajouter une photo de profil
+                    </button>
+                </div>
+
+                <!-- Fonds d'écran du chat (max 5) -->
+                <div class="settings-block">
+                    <h3>Fonds d'écran du chat <small>(max. 5)</small></h3>
+                    <div class="media-grid" id="backgrounds-list"></div>
+                    <input type="file" id="input-bg-file" accept="image/*" class="hidden">
+                    <button class="btn-secondary-full" id="btn-add-bg" type="button">
+                        <i class="fa-solid fa-plus"></i> Ajouter un fond d'écran
+                    </button>
+                </div>
+
+                <!-- Thème de l'interface -->
+                <div class="settings-block">
+                    <h3>Thème de l'interface</h3>
+                    <div class="theme-options">
+                        <button class="theme-option" data-theme="midnight" type="button">
+                            <span class="theme-preview theme-preview-midnight"></span>
+                            Bleu nuit
+                        </button>
+                        <button class="theme-option" data-theme="dark" type="button">
+                            <span class="theme-preview theme-preview-dark"></span>
+                            Noir
+                        </button>
+                        <button class="theme-option" data-theme="light" type="button">
+                            <span class="theme-preview theme-preview-light"></span>
+                            Clair
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Couleur de fond de la discussion -->
+                <div class="settings-block">
+                    <h3>Couleur d'arrière-plan de la discussion</h3>
+                    <div class="bg-color-row">
+                        <input type="color" id="set-chat-bg" value="#070b14">
+                        <button class="btn-secondary-full" id="btn-chat-bg-reset" type="button">
+                            Par défaut
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PROFIL DE L'AUTRE UTILISATEUR ================= -->
+    <div class="modal-overlay hidden" id="profile-modal">
+        <div class="modal-sheet modal-profile">
+            <div class="modal-sheet-header">
+                <h2>Profil</h2>
+                <button class="btn-icon" id="btn-close-profile" type="button">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-sheet-body profile-body">
+                <div class="profile-avatar-large" id="profile-modal-avatar">?</div>
+                <h3 id="profile-modal-name">...</h3>
+                <p id="profile-modal-phone">...</p>
+                <p id="profile-modal-status" class="profile-status">...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APPEL ENTRANT ================= -->
+    <div class="call-overlay hidden" id="incoming-call-overlay">
+        <div class="incoming-call-card">
+            <div class="profile-avatar-large" id="incoming-caller-avatar">?</div>
+            <h3 id="incoming-caller-name">...</h3>
+            <p id="incoming-call-type">Appel entrant...</p>
+            <div class="incoming-call-actions">
+                <button class="call-btn call-btn-reject" id="btn-call-reject" type="button">
+                    <i class="fa-solid fa-phone-slash"></i>
+                </button>
+                <button class="call-btn call-btn-accept" id="btn-call-accept" type="button">
+                    <i class="fa-solid fa-phone"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APPEL EN COURS ================= -->
+    <div class="call-overlay hidden" id="call-overlay">
+        <video id="remote-video" autoplay playsinline class="remote-video hidden"></video>
+        <div class="call-audio-placeholder" id="call-audio-placeholder">
+            <div class="profile-avatar-large" id="call-peer-avatar">?</div>
+        </div>
+        <video id="local-video" autoplay playsinline muted class="local-video hidden"></video>
+
+        <div class="call-top">
+            <div class="call-peer-name" id="call-peer-name">...</div>
+            <div class="call-status" id="call-status">Connexion...</div>
+            <div class="call-timer" id="call-timer">00:00</div>
+        </div>
+
+        <div class="call-bottom">
+            <button class="call-ctrl" id="btn-call-mute" type="button" title="Micro">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
+            <button class="call-ctrl call-ctrl-end" id="btn-call-end" type="button" title="Raccrocher">
+                <i class="fa-solid fa-phone-slash"></i>
+            </button>
+        </div>
+    </div>
 
 </div>
 
