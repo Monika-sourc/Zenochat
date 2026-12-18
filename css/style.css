@@ -1,6 +1,7 @@
 /* ============================================================
    ZENOCHAT — Feuille de style principale
    Thèmes : midnight (défaut), dark, light
+   + Visionneuse / Éditeur d'image + Notifications
    ============================================================ */
 
 /* ============================================================
@@ -27,6 +28,7 @@ html[data-theme="midnight"] {
     --chat-bg-default: #070b14;
     --header-bg: rgba(15, 23, 42, 0.95);
     --overlay-bg: rgba(2, 6, 23, 0.78);
+    --editor-bg: #050810;
 }
 
 html[data-theme="dark"] {
@@ -49,6 +51,7 @@ html[data-theme="dark"] {
     --chat-bg-default: #000000;
     --header-bg: rgba(10, 10, 10, 0.96);
     --overlay-bg: rgba(0, 0, 0, 0.85);
+    --editor-bg: #000000;
 }
 
 html[data-theme="light"] {
@@ -71,6 +74,7 @@ html[data-theme="light"] {
     --chat-bg-default: #e9eef6;
     --header-bg: rgba(255, 255, 255, 0.96);
     --overlay-bg: rgba(15, 23, 42, 0.55);
+    --editor-bg: #0f172a;
 }
 
 /* ============================================================
@@ -851,6 +855,7 @@ html[data-theme="light"] .auth-error {
     object-fit: cover;
     background: rgba(0, 0, 0, 0.25);
     border-radius: 12px;
+    cursor: pointer;
 }
 
 .msg-audio-player {
@@ -1020,6 +1025,13 @@ html[data-theme="light"] .auth-error {
     font-weight: 500;
     color: var(--text-muted);
     font-size: 12px;
+}
+
+.settings-help {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.45;
+    margin-bottom: 10px;
 }
 
 .settings-block .field input {
@@ -1263,7 +1275,139 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   9. APPELS AUDIO / VIDÉO
+   9. VISIONNEUSE / ÉDITEUR D'IMAGE PLEIN ÉCRAN
+   ============================================================ */
+.image-editor-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: var(--editor-bg);
+    display: flex;
+    flex-direction: column;
+    color: #f8fafc;
+}
+
+.image-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.image-editor-header .btn-icon {
+    color: #e2e8f0;
+}
+
+.image-editor-title {
+    flex: 1;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.image-editor-stage {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #020617;
+    user-select: none;
+    padding: 8px;
+}
+
+#img-editor-canvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    touch-action: none;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    cursor: crosshair;
+}
+
+#img-editor-preview {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.image-editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(15, 23, 42, 0.92);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+    overflow-x: auto;
+}
+
+.editor-tool {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s;
+}
+
+.editor-tool.active {
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.4);
+}
+
+.editor-color {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.image-editor-actions {
+    display: flex;
+    gap: 10px;
+    padding: 10px 14px 18px;
+    background: rgba(15, 23, 42, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.image-editor-actions .btn-secondary-full {
+    margin-top: 0;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #fff;
+}
+
+.image-editor-actions .btn-primary-full {
+    margin-top: 0;
+}
+
+/* ============================================================
+   10. APPELS AUDIO / VIDÉO
    ============================================================ */
 .call-overlay {
     position: fixed;
@@ -1439,7 +1583,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   10. TOAST
+   11. TOAST
    ============================================================ */
 .toast {
     position: fixed;
@@ -1478,7 +1622,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   11. SCROLLBAR
+   12. SCROLLBAR
    ============================================================ */
 .chats-list::-webkit-scrollbar,
 .messages-area::-webkit-scrollbar,
@@ -1494,7 +1638,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   12. RESPONSIVE
+   13. RESPONSIVE
    ============================================================ */
 @media (max-width: 420px) {
     .brand-logo {
@@ -1537,5 +1681,16 @@ html[data-theme="light"] .auth-error {
         height: 126px;
         bottom: 104px;
         right: 12px;
+    }
+
+    .editor-tool,
+    .editor-color {
+        width: 38px;
+        height: 38px;
+        font-size: 14px;
+    }
+
+    .image-editor-actions {
+        padding: 8px 10px 14px;
     }
 }
