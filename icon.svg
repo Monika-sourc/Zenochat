@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <defs>
+        <linearGradient id="zcBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#4f46e5"/>
+            <stop offset="100%" stop-color="#10b981"/>
+        </linearGradient>
+        <linearGradient id="zcBubble" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="100%" stop-color="#e0f2fe"/>
+        </linearGradient>
+    </defs>
+
+    <rect width="512" height="512" rx="112" fill="url(#zcBg)"/>
+
+    <!-- Bulle arrière -->
+    <path d="M188 142c-62 0-112 41-112 92 0 29 16 55 42 72l-18 55 62-31c8 2 17 3 26 3 62 0 112-41 112-92s-50-99-112-99z"
+          fill="url(#zcBubble)" opacity="0.55"/>
+
+    <!-- Bulle avant -->
+    <path d="M310 202c-66 0-120 44-120 98 0 31 17 59 45 77l-19 59 66-33c9 2 18 3 28 3 66 0 120-44 120-98s-54-106-120-106z"
+          fill="#ffffff"/>
+
+    <!-- Trois points dans la bulle avant -->
+    <circle cx="262" cy="300" r="14" fill="#4f46e5"/>
+    <circle cx="310" cy="300" r="14" fill="#4f46e5"/>
+    <circle cx="358" cy="300" r="14" fill="#4f46e5"/>
+</svg>
