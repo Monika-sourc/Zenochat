@@ -1,20 +1,37 @@
 {
+    "id": "/zenochat/",
     "name": "ZenoChat — Messagerie Privée",
     "short_name": "ZenoChat",
     "description": "Messagerie privée sécurisée par numéro",
     "lang": "fr",
+    "dir": "ltr",
     "start_url": "./",
     "scope": "./",
     "display": "standalone",
+    "display_override": ["standalone", "minimal-ui"],
     "orientation": "portrait",
     "background_color": "#070b14",
     "theme_color": "#4f46e5",
+    "categories": ["social", "communication"],
+    "prefer_related_applications": false,
     "icons": [
+        {
+            "src": "./icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "./icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
         {
             "src": "./icon.svg",
             "sizes": "any",
             "type": "image/svg+xml",
-            "purpose": "any maskable"
+            "purpose": "any"
         }
     ]
 }
