@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZenoChat — Messagerie Privée</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+    <!-- ================= AUTHENTIFICATION ================= -->
+    <section id="auth-screen">
+        <div class="brand">
+            <div class="brand-logo">
+                <i class="fa-solid fa-comments"></i>
+            </div>
+            <h1>ZenoChat</h1>
+            <p>Messagerie privée sécurisée par numéro</p>
+        </div>
+
+        <div class="auth-card">
+            <div class="tabs">
+                <button class="tab-btn active" id="tab-login" type="button">Connexion</button>
+                <button class="tab-btn" id="tab-register" type="button">Inscription</button>
+            </div>
+
+            <div class="auth-error" id="auth-error"></div>
+
+            <!-- Connexion -->
+            <form id="form-login">
+                <div class="field">
+                    <label for="login-phone">Numéro de téléphone</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-phone"></i>
+                        <input type="tel" id="login-phone" placeholder="+229 97000000" autocomplete="tel" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="login-password">Mot de passe</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-main" id="btn-login">
+                    <i class="fa-solid fa-right-to-bracket"></i> Se connecter
+                </button>
+            </form>
+
+            <!-- Inscription -->
+            <form id="form-register" class="hidden">
+                <div class="field">
+                    <label for="reg-name">Nom complet</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="reg-name" placeholder="Ex: Emmanuel Avogo" autocomplete="name" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="reg-phone">Numéro de téléphone</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-phone"></i>
+                        <input type="tel" id="reg-phone" placeholder="+229 97000000" autocomplete="tel" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="reg-password">Mot de passe (min. 6 caractères)</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="reg-password" placeholder="••••••••" autocomplete="new-password" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-main" id="btn-register">
+                    <i class="fa-solid fa-user-plus"></i> Créer mon compte
+                </button>
+            </form>
+
+            <p class="auth-note">
+                Entrez le même numéro que votre correspondant pour discuter.
+                Seuls les numéros inscrits sur ZenoChat peuvent être contactés.
+            </p>
+        </div>
+    </section>
+
+    <!-- ================= ACCUEIL (LISTE DES CHATS) ================= -->
+    <section id="home-screen" class="hidden">
+
+        <header class="app-header">
+            <div class="header-left">
+                <div class="header-logo">
+                    <i class="fa-solid fa-comments"></i>
+                </div>
+                <div class="header-title">ZenoChat</div>
+            </div>
+
+            <div class="header-right">
+                <div class="header-user">
+                    <div class="avatar" id="my-avatar">?</div>
+                    <div class="header-user-info">
+                        <div class="header-user-name" id="my-name">...</div>
+                        <div class="header-user-phone" id="my-phone">...</div>
+                    </div>
+                </div>
+                <button class="btn-icon" id="btn-logout" type="button" title="Déconnexion">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="new-chat-bar">
+            <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+229...)">
+            <button class="btn-new-chat" id="btn-lookup" type="button">
+                <i class="fa-solid fa-paper-plane"></i> Discuter
+            </button>
+        </div>
+
+        <div class="chats-list" id="chats-list">
+            <div class="empty-state">
+                <i class="fa-regular fa-comment-dots"></i>
+                <p>Aucune discussion</p>
+                <small>Saisissez un numéro inscrit ci-dessus pour commencer</small>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ================= DISCUSSION ================= -->
+    <section id="chat-screen" class="hidden">
+
+        <header class="chat-header">
+            <button class="btn-icon" id="btn-back-chat" type="button" title="Retour">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <div class="avatar" id="chat-avatar">?</div>
+            <div class="chat-header-info">
+                <div class="chat-header-name" id="chat-name">...</div>
+                <div class="chat-header-status" id="chat-status">...</div>
+            </div>
+        </header>
+
+        <div class="messages-area" id="messages-area"></div>
+
+        <div class="chat-input-bar">
+            <textarea id="message-input" placeholder="Écrire un message..." rows="1"></textarea>
+            <button class="btn-send" id="btn-send" type="button" title="Envoyer">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+
+    </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+
+</body>
+</html>
