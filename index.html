@@ -28,9 +28,7 @@
     <!-- ================= AUTHENTIFICATION ================= -->
     <section id="auth-screen">
         <div class="brand">
-            <div class="brand-logo">
-                <i class="fa-solid fa-comments"></i>
-            </div>
+            <div class="brand-logo"><i class="fa-solid fa-comments"></i></div>
             <h1>ZenoChat</h1>
             <p>Messagerie privée sécurisée par numéro</p>
         </div>
@@ -43,7 +41,6 @@
 
             <div class="auth-error" id="auth-error"></div>
 
-            <!-- Connexion -->
             <form id="form-login">
                 <div class="field">
                     <label for="login-phone">Numéro de téléphone</label>
@@ -64,7 +61,6 @@
                 </button>
             </form>
 
-            <!-- Inscription -->
             <form id="form-register" class="hidden">
                 <div class="field">
                     <label for="reg-firstname">Prénom</label>
@@ -106,14 +102,12 @@
         </div>
     </section>
 
-    <!-- ================= ACCUEIL (LISTE DES CHATS) ================= -->
+    <!-- ================= ACCUEIL ================= -->
     <section id="home-screen" class="hidden">
 
         <header class="app-header">
             <div class="header-left">
-                <div class="header-logo">
-                    <i class="fa-solid fa-comments"></i>
-                </div>
+                <div class="header-logo"><i class="fa-solid fa-comments"></i></div>
                 <div class="header-title">ZenoChat</div>
             </div>
 
@@ -134,7 +128,6 @@
             </div>
         </header>
 
-        <!-- Bandeau installation PWA -->
         <div id="install-banner" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(135deg,rgba(79,70,229,0.18),rgba(16,185,129,0.18));border-bottom:1px solid var(--border);">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
                 <i class="fa-solid fa-download" style="color:var(--accent);"></i>
@@ -162,7 +155,6 @@
                 <small>Saisissez un numéro inscrit ci-dessus pour commencer</small>
             </div>
         </div>
-
     </section>
 
     <!-- ================= DISCUSSION ================= -->
@@ -217,15 +209,9 @@
         <div class="messages-area" id="messages-area"></div>
 
         <div id="msg-action-menu" class="msg-action-menu hidden">
-            <button id="btn-msg-edit" type="button">
-                <i class="fa-solid fa-pen"></i> Modifier
-            </button>
-            <button id="btn-msg-delete" type="button" class="danger">
-                <i class="fa-solid fa-trash"></i> Supprimer
-            </button>
-            <button id="btn-msg-cancel" type="button">
-                <i class="fa-solid fa-xmark"></i> Annuler
-            </button>
+            <button id="btn-msg-edit" type="button"><i class="fa-solid fa-pen"></i> Modifier</button>
+            <button id="btn-msg-delete" type="button" class="danger"><i class="fa-solid fa-trash"></i> Supprimer</button>
+            <button id="btn-msg-cancel" type="button"><i class="fa-solid fa-xmark"></i> Annuler</button>
         </div>
 
         <div class="chat-input-bar" id="chat-input-bar">
@@ -244,10 +230,9 @@
                 <i class="fa-solid fa-paper-plane"></i>
             </button>
         </div>
-
     </section>
 
-    <!-- ================= PARAMÈTRES DU PROFIL ================= -->
+    <!-- ================= PARAMÈTRES ================= -->
     <div class="modal-overlay hidden" id="settings-screen">
         <div class="modal-sheet">
             <div class="modal-sheet-header">
@@ -260,7 +245,6 @@
             <div class="modal-sheet-body">
                 <div id="settings-feedback" class="settings-feedback hidden"></div>
 
-                <!-- Application mobile (PWA) -->
                 <div class="settings-block">
                     <h3>Application mobile</h3>
                     <p class="settings-help" id="install-status">
@@ -271,7 +255,6 @@
                     </button>
                 </div>
 
-                <!-- Informations du profil -->
                 <div class="settings-block">
                     <h3>Informations du profil</h3>
                     <div class="field">
@@ -291,7 +274,6 @@
                     </button>
                 </div>
 
-                <!-- Photos de profil (max 5) -->
                 <div class="settings-block">
                     <h3>Photos de profil <small>(max. 5)</small></h3>
                     <div class="media-grid" id="avatars-list"></div>
@@ -301,7 +283,6 @@
                     </button>
                 </div>
 
-                <!-- Fonds d'écran du chat (max 5) -->
                 <div class="settings-block">
                     <h3>Fonds d'écran du chat <small>(max. 5)</small></h3>
                     <div class="media-grid" id="backgrounds-list"></div>
@@ -311,7 +292,6 @@
                     </button>
                 </div>
 
-                <!-- Notifications -->
                 <div class="settings-block">
                     <h3>Notifications</h3>
                     <p class="settings-help" id="push-status">
@@ -328,40 +308,33 @@
                     </button>
                 </div>
 
-                <!-- Thème de l'interface -->
                 <div class="settings-block">
                     <h3>Thème de l'interface</h3>
                     <div class="theme-options">
                         <button class="theme-option" data-theme="midnight" type="button">
-                            <span class="theme-preview theme-preview-midnight"></span>
-                            Bleu nuit
+                            <span class="theme-preview theme-preview-midnight"></span> Bleu nuit
                         </button>
                         <button class="theme-option" data-theme="dark" type="button">
-                            <span class="theme-preview theme-preview-dark"></span>
-                            Noir
+                            <span class="theme-preview theme-preview-dark"></span> Noir
                         </button>
                         <button class="theme-option" data-theme="light" type="button">
-                            <span class="theme-preview theme-preview-light"></span>
-                            Clair
+                            <span class="theme-preview theme-preview-light"></span> Clair
                         </button>
                     </div>
                 </div>
 
-                <!-- Couleur de fond de la discussion -->
                 <div class="settings-block">
                     <h3>Couleur d'arrière-plan de la discussion</h3>
                     <div class="bg-color-row">
                         <input type="color" id="set-chat-bg" value="#070b14">
-                        <button class="btn-secondary-full" id="btn-chat-bg-reset" type="button">
-                            Par défaut
-                        </button>
+                        <button class="btn-secondary-full" id="btn-chat-bg-reset" type="button">Par défaut</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ================= PROFIL DE L'AUTRE UTILISATEUR ================= -->
+    <!-- ================= PROFIL DE L'AUTRE ================= -->
     <div class="modal-overlay hidden" id="profile-modal">
         <div class="modal-sheet modal-profile">
             <div class="modal-sheet-header">
@@ -379,16 +352,12 @@
         </div>
     </div>
 
-    <!-- ================= VISIONNEUSE / ÉDITEUR D'IMAGE ================= -->
+    <!-- ================= ÉDITEUR D'IMAGE ================= -->
     <div class="image-editor-overlay hidden" id="image-editor-modal">
         <div class="image-editor-header">
-            <button class="btn-icon" id="btn-img-editor-close" type="button" title="Fermer">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
+            <button class="btn-icon" id="btn-img-editor-close" type="button"><i class="fa-solid fa-xmark"></i></button>
             <div class="image-editor-title" id="img-editor-title">Image</div>
-            <button class="btn-icon" id="btn-img-editor-undo" type="button" title="Annuler">
-                <i class="fa-solid fa-rotate-left"></i>
-            </button>
+            <button class="btn-icon" id="btn-img-editor-undo" type="button"><i class="fa-solid fa-rotate-left"></i></button>
         </div>
 
         <div class="image-editor-stage" id="img-editor-stage">
@@ -397,31 +366,30 @@
         </div>
 
         <div class="image-editor-toolbar" id="img-editor-toolbar">
-            <button class="editor-tool active" data-tool="pen" id="tool-pen" type="button" title="Crayon">
-                <i class="fa-solid fa-pen"></i>
-            </button>
-            <button class="editor-tool" data-tool="marker" id="tool-marker" type="button" title="Surligneur">
-                <i class="fa-solid fa-highlighter"></i>
-            </button>
-            <button class="editor-tool" data-tool="crop" id="tool-crop" type="button" title="Recadrer">
-                <i class="fa-solid fa-crop-simple"></i>
-            </button>
+            <button class="editor-tool active" data-tool="pen" id="tool-pen" type="button"><i class="fa-solid fa-pen"></i></button>
+            <button class="editor-tool" data-tool="marker" id="tool-marker" type="button"><i class="fa-solid fa-highlighter"></i></button>
+            <button class="editor-tool" data-tool="crop" id="tool-crop" type="button"><i class="fa-solid fa-crop-simple"></i></button>
             <input type="color" id="editor-color" class="editor-color" value="#ef4444" title="Couleur">
-            <button class="editor-tool" data-tool="eraser" id="tool-eraser" type="button" title="Gomme">
-                <i class="fa-solid fa-eraser"></i>
-            </button>
-            <button class="editor-tool" data-tool="reset" id="tool-reset" type="button" title="Réinitialiser">
-                <i class="fa-solid fa-arrows-rotate"></i>
-            </button>
+            <button class="editor-tool" data-tool="eraser" id="tool-eraser" type="button"><i class="fa-solid fa-eraser"></i></button>
+            <button class="editor-tool" data-tool="reset" id="tool-reset" type="button"><i class="fa-solid fa-arrows-rotate"></i></button>
         </div>
 
         <div class="image-editor-actions">
-            <button class="btn-secondary-full" id="btn-img-editor-cancel" type="button">
-                <i class="fa-solid fa-xmark"></i> Fermer
-            </button>
-            <button class="btn-primary-full" id="btn-img-editor-send" type="button">
-                <i class="fa-solid fa-paper-plane"></i> <span id="img-editor-send-label">Envoyer</span>
-            </button>
+            <button class="btn-secondary-full" id="btn-img-editor-cancel" type="button"><i class="fa-solid fa-xmark"></i> Fermer</button>
+            <button class="btn-primary-full" id="btn-img-editor-send" type="button"><i class="fa-solid fa-paper-plane"></i> <span id="img-editor-send-label">Envoyer</span></button>
+        </div>
+    </div>
+
+    <!-- ================= ALERTE NOUVEAU MESSAGE (DANS L'APP) ================= -->
+    <div class="inapp-alert-overlay hidden" id="inapp-alert-modal">
+        <div class="inapp-alert-card">
+            <div class="inapp-alert-avatar" id="inapp-alert-avatar">?</div>
+            <div class="inapp-alert-title" id="inapp-alert-title">Nouveau message</div>
+            <div class="inapp-alert-body" id="inapp-alert-body">Vous avez reçu un nouveau message.</div>
+            <div class="inapp-alert-actions">
+                <button class="inapp-alert-btn secondary" id="inapp-alert-close" type="button">Plus tard</button>
+                <button class="inapp-alert-btn primary" id="inapp-alert-open" type="button">Ouvrir</button>
+            </div>
         </div>
     </div>
 
@@ -432,12 +400,8 @@
             <h3 id="incoming-caller-name">...</h3>
             <p id="incoming-call-type">Appel entrant...</p>
             <div class="incoming-call-actions">
-                <button class="call-btn call-btn-reject" id="btn-call-reject" type="button">
-                    <i class="fa-solid fa-phone-slash"></i>
-                </button>
-                <button class="call-btn call-btn-accept" id="btn-call-accept" type="button">
-                    <i class="fa-solid fa-phone"></i>
-                </button>
+                <button class="call-btn call-btn-reject" id="btn-call-reject" type="button"><i class="fa-solid fa-phone-slash"></i></button>
+                <button class="call-btn call-btn-accept" id="btn-call-accept" type="button"><i class="fa-solid fa-phone"></i></button>
             </div>
         </div>
     </div>
@@ -457,12 +421,8 @@
         </div>
 
         <div class="call-bottom">
-            <button class="call-ctrl" id="btn-call-mute" type="button" title="Micro">
-                <i class="fa-solid fa-microphone"></i>
-            </button>
-            <button class="call-ctrl call-ctrl-end" id="btn-call-end" type="button" title="Raccrocher">
-                <i class="fa-solid fa-phone-slash"></i>
-            </button>
+            <button class="call-ctrl" id="btn-call-mute" type="button" title="Micro"><i class="fa-solid fa-microphone"></i></button>
+            <button class="call-ctrl call-ctrl-end" id="btn-call-end" type="button" title="Raccrocher"><i class="fa-solid fa-phone-slash"></i></button>
         </div>
     </div>
 
