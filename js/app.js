@@ -1,5 +1,5 @@
 // ============================================================
-// ZENOCHAT — Logique frontend complète (PWA + Push + Médias)
+// ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
 // Worker v3
 // ============================================================
 
@@ -10,6 +10,7 @@ const CHAT_BG_IMG_KEY = 'zenochat_chat_bg_id';
 const CHATS_CACHE_KEY = 'zenochat_chats_cache_v1';
 const MSG_CACHE_PREFIX = 'zenochat_msgs_v1_';
 const AUTO_PUSH_TRIED_KEY = 'zenochat_auto_push_tried';
+const KNOWN_UNREAD_KEY = 'zenochat_known_unread_v1';
 
 const MAX_AVATARS = 5;
 const MAX_BACKGROUNDS = 5;
@@ -57,7 +58,9 @@ const state = {
     callMuted: false,
     icePatchTimer: null,
     booted: false,
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    inappAlertChatId: null,
+    inappAlertShownFor: null
 };
 
 const msgRender = {
@@ -175,6 +178,113 @@ function applyAvatar(el, user) {
 }
 
 // ============================================================
+// ALERTE NOUVEAU MESSAGE (DANS L'APP)
+// ============================================================
+function loadKnownUnread() {
+    try {
+        const raw = localStorage.getItem(KNOWN_UNREAD_KEY);
+        if (!raw) return {};
+        const obj = JSON.parse(raw);
+        return obj && typeof obj === 'object' ? obj : {};
+    } catch { return {}; }
+}
+
+function saveKnownUnread(obj) {
+    try { localStorage.setItem(KNOWN_UNREAD_KEY, JSON.stringify(obj || {})); } catch {}
+}
+
+function previewForMessage(lm) {
+    if (!lm) return 'Nouveau message';
+    if (lm.deleted) return 'Message supprimé';
+    if (lm.mediaType === 'image') return '📷 Photo';
+    if (lm.mediaType === 'audio') return '🎤 Message vocal';
+    if (lm.mediaType === 'video') return '🎥 Vidéo';
+    return lm.content || 'Nouveau message';
+}
+
+function showInAppAlert(chat, messagePreview) {
+    if (!chat || !chat.user) return;
+    state.inappAlertChatId = chat.user.id;
+
+    const av = $('inapp-alert-avatar');
+    if (av) applyAvatar(av, chat.user);
+
+    $('inapp-alert-title').textContent = chat.user.name || chat.user.phone || 'Nouveau message';
+    $('inapp-alert-body').textContent = messagePreview || 'Vous avez reçu un nouveau message.';
+
+    $('inapp-alert-modal').classList.remove('hidden');
+    pushNav('inapp-alert');
+}
+
+function hideInAppAlert() {
+    $('inapp-alert-modal').classList.add('hidden');
+    state.inappAlertChatId = null;
+}
+
+$('inapp-alert-close')?.addEventListener('click', () => {
+    hideInAppAlert();
+    if (history.state && history.state.zc === 'inapp-alert') {
+        try { history.back(); } catch {}
+    }
+});
+
+$('inapp-alert-open')?.addEventListener('click', async () => {
+    const cid = state.inappAlertChatId;
+    hideInAppAlert();
+    if (history.state && history.state.zc === 'inapp-alert') {
+        try { history.back(); } catch {}
+    }
+    if (cid) {
+        await openChatById(cid);
+    }
+});
+
+function detectNewIncomingAndAlert() {
+    if (!state.chats || !state.chats.length) return;
+
+    const known = loadKnownUnread();
+    const nextKnown = { ...known };
+    let detected = null;
+
+    for (const c of state.chats) {
+        const u = c.user;
+        if (!u) continue;
+        const lm = c.lastMessage;
+        if (!lm || lm.fromMe) {
+            nextKnown[u.id] = { lastId: lm ? lm.id : null, unread: c.unread || 0 };
+            continue;
+        }
+
+        const prev = known[u.id];
+        const prevUnread = prev ? (prev.unread || 0) : 0;
+        const prevLastId = prev ? prev.lastId : null;
+
+        const isNewUnread = (c.unread || 0) > prevUnread || (lm.id && lm.id !== prevLastId);
+        const active = state.activeChatUser && state.activeChatUser.id === u.id;
+
+        if (isNewUnread && !active) {
+            if (!detected) {
+                detected = {
+                    chat: c,
+                    messagePreview: previewForMessage(lm)
+                };
+            }
+        }
+
+        nextKnown[u.id] = { lastId: lm ? lm.id : null, unread: c.unread || 0 };
+    }
+
+    saveKnownUnread(nextKnown);
+
+    if (detected && !state.call && !state.incomingCall) {
+        const modalHidden = $('inapp-alert-modal').classList.contains('hidden');
+        if (modalHidden) {
+            showInAppAlert(detected.chat, detected.messagePreview);
+        }
+    }
+}
+
+// ============================================================
 // ÉCRAN DE DÉMARRAGE
 // ============================================================
 function showBootSplash() {
@@ -262,6 +372,7 @@ function clearSession() {
     resetMessageRenderer();
     hideMsgActionMenu();
     closeImageEditorUi();
+    hideInAppAlert();
     $('edit-bar').classList.add('hidden');
     $('settings-screen').classList.add('hidden');
     $('profile-modal').classList.add('hidden');
@@ -315,6 +426,11 @@ function onPopState() {
 
     if (state.incomingCall) {
         rejectIncomingCall();
+        return;
+    }
+
+    if (!$('inapp-alert-modal').classList.contains('hidden')) {
+        hideInAppAlert();
         return;
     }
 
@@ -421,6 +537,7 @@ function showAuthScreen() {
     $('settings-screen').classList.add('hidden');
     $('profile-modal').classList.add('hidden');
     $('image-editor-modal').classList.add('hidden');
+    $('inapp-alert-modal').classList.add('hidden');
     try { history.replaceState({ zc: 'auth' }, '', location.href); } catch {}
 }
 
@@ -448,7 +565,6 @@ async function enterApp() {
     await loadChats(true);
     await processPendingChat();
 
-    // Si l'application est lancée en mode installé, on tente d'activer les notifications automatiquement
     if (isStandaloneMode()) {
         setTimeout(() => { tryAutoEnablePush(); }, 600);
     }
@@ -586,6 +702,7 @@ async function loadChats(silent = true) {
         state.chats = data.chats || [];
         saveChatsCache();
         renderChats(true);
+        detectNewIncomingAndAlert();
     } catch (err) {
         if (err.status === 401) {
             clearSession();
@@ -714,6 +831,7 @@ function openChat(otherUser) {
     closeSettingsUi();
     closeProfileUi();
     hideMsgActionMenu();
+    hideInAppAlert();
     state.editingMsgId = null;
     $('edit-bar').classList.add('hidden');
 
@@ -2132,7 +2250,7 @@ $('btn-chat-bg-reset').addEventListener('click', async () => {
 });
 
 // ============================================================
-// PWA : INSTALLATION (bouton toujours visible hors mode installé)
+// PWA : INSTALLATION
 // ============================================================
 function isStandaloneMode() {
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -2216,14 +2334,12 @@ function setupInstallUi() {
         hideInstallBanner();
         updateInstallUi();
         showToast('ZenoChat installé !', 'success');
-        // Active automatiquement les notifications après installation
         setTimeout(() => { tryAutoEnablePush(); }, 400);
     });
 
     const btnBanner = $('btn-install-banner');
     if (btnBanner) btnBanner.addEventListener('click', promptInstall);
 
-    // Le bouton "fermer" du bandeau n'est jamais affiché : le bandeau reste toujours visible
     const btnDismiss = $('btn-install-dismiss');
     if (btnDismiss) btnDismiss.classList.add('hidden');
 
@@ -2369,7 +2485,6 @@ async function disablePushNotifications() {
     }
 }
 
-// Tente d'activer / ré-abonner les notifications automatiquement (au lancement de l'app installée)
 async function tryAutoEnablePush() {
     try {
         if (!state.token || !state.user) return;
@@ -2379,7 +2494,6 @@ async function tryAutoEnablePush() {
         if (!reg) return;
 
         if (Notification.permission === 'granted') {
-            // Ré-abonnement silencieux si besoin
             let sub = await reg.pushManager.getSubscription();
             if (!sub) {
                 const keyData = await api('/push/key');
@@ -2445,7 +2559,6 @@ if ('serviceWorker' in navigator) {
                 if (state.activeChatUser && state.activeChatUser.id === d.chatId) {
                     loadMessages(false);
                 } else {
-                    // Marque les messages comme lus sans ouvrir la conversation
                     api(`/messages?with=${encodeURIComponent(d.chatId)}`)
                         .then(() => loadChats(true))
                         .catch(() => {});
