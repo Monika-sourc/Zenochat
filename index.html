@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4f46e5">
     <title>ZenoChat — Messagerie Privée</title>
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.svg">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -194,7 +199,7 @@
 
         <div class="messages-area" id="messages-area"></div>
 
-        <!-- Menu d'action sur un message (modifier / supprimer) -->
+        <!-- Menu d'action sur un message -->
         <div id="msg-action-menu" class="msg-action-menu hidden">
             <button id="btn-msg-edit" type="button">
                 <i class="fa-solid fa-pen"></i> Modifier
@@ -279,6 +284,20 @@
                     </button>
                 </div>
 
+                <!-- Notifications -->
+                <div class="settings-block">
+                    <h3>Notifications</h3>
+                    <p class="settings-help" id="push-status">
+                        Recevez une notification sur cet appareil même lorsque ZenoChat est fermé.
+                    </p>
+                    <button class="btn-primary-full" id="btn-enable-push" type="button">
+                        <i class="fa-solid fa-bell"></i> Activer les notifications
+                    </button>
+                    <button class="btn-secondary-full hidden" id="btn-disable-push" type="button">
+                        <i class="fa-solid fa-bell-slash"></i> Désactiver les notifications
+                    </button>
+                </div>
+
                 <!-- Thème de l'interface -->
                 <div class="settings-block">
                     <h3>Thème de l'interface</h3>
@@ -327,6 +346,52 @@
                 <p id="profile-modal-phone">...</p>
                 <p id="profile-modal-status" class="profile-status">...</p>
             </div>
+        </div>
+    </div>
+
+    <!-- ================= VISIONNEUSE / ÉDITEUR D'IMAGE ================= -->
+    <div class="image-editor-overlay hidden" id="image-editor-modal">
+        <div class="image-editor-header">
+            <button class="btn-icon" id="btn-img-editor-close" type="button" title="Fermer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="image-editor-title" id="img-editor-title">Image</div>
+            <button class="btn-icon" id="btn-img-editor-undo" type="button" title="Annuler">
+                <i class="fa-solid fa-rotate-left"></i>
+            </button>
+        </div>
+
+        <div class="image-editor-stage" id="img-editor-stage">
+            <img id="img-editor-preview" alt="Aperçu" class="hidden">
+            <canvas id="img-editor-canvas"></canvas>
+        </div>
+
+        <div class="image-editor-toolbar" id="img-editor-toolbar">
+            <button class="editor-tool active" data-tool="pen" id="tool-pen" type="button" title="Crayon">
+                <i class="fa-solid fa-pen"></i>
+            </button>
+            <button class="editor-tool" data-tool="marker" id="tool-marker" type="button" title="Surligneur">
+                <i class="fa-solid fa-highlighter"></i>
+            </button>
+            <button class="editor-tool" data-tool="crop" id="tool-crop" type="button" title="Recadrer">
+                <i class="fa-solid fa-crop-simple"></i>
+            </button>
+            <input type="color" id="editor-color" class="editor-color" value="#ef4444" title="Couleur">
+            <button class="editor-tool" data-tool="eraser" id="tool-eraser" type="button" title="Gomme">
+                <i class="fa-solid fa-eraser"></i>
+            </button>
+            <button class="editor-tool" data-tool="reset" id="tool-reset" type="button" title="Réinitialiser">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+        </div>
+
+        <div class="image-editor-actions">
+            <button class="btn-secondary-full" id="btn-img-editor-cancel" type="button">
+                <i class="fa-solid fa-xmark"></i> Fermer
+            </button>
+            <button class="btn-primary-full" id="btn-img-editor-send" type="button">
+                <i class="fa-solid fa-paper-plane"></i> <span id="img-editor-send-label">Envoyer</span>
+            </button>
         </div>
     </div>
 
