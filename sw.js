@@ -1,10 +1,11 @@
 // ============================================================
-// ZENOCHAT — Service Worker (PWA + Web Push + Actions WhatsApp-like)
+// ZENOCHAT — Service Worker (PWA + Web Push + Alerte in-app)
+// Version 4
 // ============================================================
 
-const SW_VERSION = 'zenochat-sw-v3';
+const SW_VERSION = 'zenochat-sw-v4';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
     self.skipWaiting();
 });
 
@@ -21,7 +22,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // ------------------------------------------------------------
-// FETCH handler (obligatoire pour l'installation PWA)
+// FETCH handler (requis pour l'installation PWA)
 // ------------------------------------------------------------
 self.addEventListener('fetch', (event) => {
     const req = event.request;
@@ -39,7 +40,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ------------------------------------------------------------
-// WEB PUSH : réception
+// WEB PUSH : réception d'un message
 // ------------------------------------------------------------
 self.addEventListener('push', (event) => {
     let payload = {};
@@ -66,7 +67,7 @@ self.addEventListener('push', (event) => {
         badge: badgeUrl,
         tag: chatId ? `zc-chat-${chatId}` : 'zc-message',
         renotify: true,
-        vibrate: [120, 60, 120],
+        vibrate: [200, 100, 200],
         silent: false,
         requireInteraction: false,
         actions: [
@@ -80,11 +81,33 @@ self.addEventListener('push', (event) => {
         }
     };
 
-    event.waitUntil(self.registration.showNotification(title, options));
+    event.waitUntil((async () => {
+        // 1) Notification système (barre de notification / écran verrouillé)
+        await self.registration.showNotification(title, options);
+
+        // 2) Si l'application est ouverte, on prévient aussi la page
+        try {
+            const allClients = await self.clients.matchAll({
+                type: 'window',
+                includeUncontrolled: true
+            });
+            for (const client of allClients) {
+                if (client.visibilityState === 'visible') {
+                    client.postMessage({
+                        type: 'zenochat-inapp-alert',
+                        title,
+                        body,
+                        chatId,
+                        senderName
+                    });
+                }
+            }
+        } catch {}
+    })());
 });
 
 // ------------------------------------------------------------
-// CLIC sur notification / action
+// CLIC sur notification ou action
 // ------------------------------------------------------------
 self.addEventListener('notificationclick', (event) => {
     const action = event.action;
@@ -124,7 +147,7 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // ------------------------------------------------------------
-// Message depuis la page
+// Messages provenant de la page (test de notification, etc.)
 // ------------------------------------------------------------
 self.addEventListener('message', (event) => {
     const data = event.data || {};
@@ -136,7 +159,8 @@ self.addEventListener('message', (event) => {
             body: data.body || 'Ceci est une notification de test.',
             icon: iconUrl,
             badge: iconUrl,
-            vibrate: [120, 60, 120],
+            vibrate: [200, 100, 200],
+            renotify: true,
             actions: [
                 { action: 'reply', title: 'Répondre' },
                 { action: 'mark_read', title: 'Marquer comme lu' }
@@ -151,9 +175,11 @@ self.addEventListener('message', (event) => {
 // ------------------------------------------------------------
 self.addEventListener('pushsubscriptionchange', (event) => {
     event.waitUntil((async () => {
-        const clients = await self.clients.matchAll({ type: 'window' });
-        for (const client of clients) {
-            try { client.postMessage({ type: 'zenochat-resubscribe-push' }); } catch {}
-        }
+        try {
+            const clients = await self.clients.matchAll({ type: 'window' });
+            for (const client of clients) {
+                client.postMessage({ type: 'zenochat-resubscribe-push' });
+            }
+        } catch {}
     })());
 });
