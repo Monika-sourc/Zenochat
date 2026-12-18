@@ -4,11 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ZenoChat">
     <title>ZenoChat — Messagerie Privée</title>
 
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
-    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+    <link rel="apple-touch-icon" href="icon-512.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -129,6 +134,20 @@
             </div>
         </header>
 
+        <!-- Bandeau installation PWA -->
+        <div id="install-banner" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(135deg,rgba(79,70,229,0.18),rgba(16,185,129,0.18));border-bottom:1px solid var(--border);">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <i class="fa-solid fa-download" style="color:var(--accent);"></i>
+                <span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Installer ZenoChat sur cet appareil</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button id="btn-install-banner" type="button" style="border:none;border-radius:8px;padding:7px 12px;background:var(--accent);color:#fff;font-weight:700;font-size:12px;">Installer</button>
+                <button id="btn-install-dismiss" type="button" style="width:28px;height:28px;border:none;border-radius:50%;background:rgba(148,163,184,0.18);color:var(--text);font-size:13px;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
         <div class="new-chat-bar">
             <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+33 6 12 34 56 78)">
             <button class="btn-new-chat" id="btn-lookup" type="button">
@@ -172,7 +191,6 @@
             </div>
         </header>
 
-        <!-- Barre d'édition de message -->
         <div id="edit-bar" class="edit-bar hidden">
             <i class="fa-solid fa-pen"></i>
             <input type="text" id="edit-input" placeholder="Modifier le message...">
@@ -184,7 +202,6 @@
             </button>
         </div>
 
-        <!-- Barre d'enregistrement vocal -->
         <div id="voice-rec-bar" class="voice-rec-bar hidden">
             <span class="rec-dot"></span>
             <span id="voice-rec-timer">0:00</span>
@@ -199,7 +216,6 @@
 
         <div class="messages-area" id="messages-area"></div>
 
-        <!-- Menu d'action sur un message -->
         <div id="msg-action-menu" class="msg-action-menu hidden">
             <button id="btn-msg-edit" type="button">
                 <i class="fa-solid fa-pen"></i> Modifier
@@ -243,6 +259,17 @@
 
             <div class="modal-sheet-body">
                 <div id="settings-feedback" class="settings-feedback hidden"></div>
+
+                <!-- Application mobile (PWA) -->
+                <div class="settings-block">
+                    <h3>Application mobile</h3>
+                    <p class="settings-help" id="install-status">
+                        Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application et recevoir les notifications.
+                    </p>
+                    <button class="btn-primary-full" id="btn-install-app" type="button">
+                        <i class="fa-solid fa-mobile-screen-button"></i> Installer l'application
+                    </button>
+                </div>
 
                 <!-- Informations du profil -->
                 <div class="settings-block">
@@ -295,6 +322,9 @@
                     </button>
                     <button class="btn-secondary-full hidden" id="btn-disable-push" type="button">
                         <i class="fa-solid fa-bell-slash"></i> Désactiver les notifications
+                    </button>
+                    <button class="btn-secondary-full" id="btn-test-push" type="button">
+                        <i class="fa-solid fa-vial"></i> Envoyer une notification de test
                     </button>
                 </div>
 
