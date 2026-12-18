@@ -2,6 +2,7 @@
    ZENOCHAT — Feuille de style principale
    Thèmes : midnight (défaut), dark, light
    + Visionneuse / Éditeur d'image + Notifications
+   + Fenêtre d'alerte de nouveau message (in-app)
    ============================================================ */
 
 /* ============================================================
@@ -670,7 +671,6 @@ html[data-theme="light"] .auth-error {
     flex-shrink: 0;
 }
 
-/* ---------- Barre d'édition ---------- */
 .edit-bar {
     display: flex;
     align-items: center;
@@ -696,7 +696,6 @@ html[data-theme="light"] .auth-error {
     min-width: 0;
 }
 
-/* ---------- Barre d'enregistrement vocal ---------- */
 .voice-rec-bar {
     display: flex;
     align-items: center;
@@ -756,7 +755,6 @@ html[data-theme="light"] .auth-error {
     gap: 6px;
 }
 
-/* ---------- Zone des messages ---------- */
 .messages-area {
     flex: 1;
     overflow-y: auto;
@@ -839,7 +837,6 @@ html[data-theme="light"] .auth-error {
     opacity: 0.85;
 }
 
-/* --- Médias dans les bulles --- */
 .msg-media-wrap {
     margin: -2px -2px 6px;
     border-radius: 12px;
@@ -865,7 +862,6 @@ html[data-theme="light"] .auth-error {
     margin-bottom: 2px;
 }
 
-/* ---------- Menu d'action message ---------- */
 .msg-action-menu {
     position: absolute;
     left: 50%;
@@ -905,7 +901,6 @@ html[data-theme="light"] .auth-error {
     color: var(--danger);
 }
 
-/* ---------- Barre de saisie ---------- */
 .chat-input-bar {
     display: flex;
     align-items: flex-end;
@@ -1090,7 +1085,6 @@ html[data-theme="light"] .auth-error {
     color: var(--text);
 }
 
-/* Grille médias (photos profil / fonds) */
 .media-grid {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -1154,7 +1148,6 @@ html[data-theme="light"] .auth-error {
     padding: 6px 2px;
 }
 
-/* Options de thème */
 .theme-options {
     display: flex;
     gap: 8px;
@@ -1199,7 +1192,6 @@ html[data-theme="light"] .auth-error {
     background: linear-gradient(135deg, #ffffff, #e2e8f0 60%, #4f46e5);
 }
 
-/* Couleur de fond chat */
 .bg-color-row {
     display: flex;
     align-items: center;
@@ -1221,7 +1213,6 @@ html[data-theme="light"] .auth-error {
     flex: 1;
 }
 
-/* ---------- Profil (modal) ---------- */
 .modal-profile {
     max-height: 75dvh;
 }
@@ -1275,7 +1266,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   9. VISIONNEUSE / ÉDITEUR D'IMAGE PLEIN ÉCRAN
+   9. VISIONNEUSE / ÉDITEUR D'IMAGE
    ============================================================ */
 .image-editor-overlay {
     position: fixed;
@@ -1407,6 +1398,122 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
+   9bis. FENÊTRE D'ALERTE NOUVEAU MESSAGE (DANS L'APP)
+   ============================================================ */
+.inapp-alert-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(2, 6, 23, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: inappFadeIn 0.18s ease;
+}
+
+@keyframes inappFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.inapp-alert-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 22px 20px 18px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    animation: inappPop 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+@keyframes inappPop {
+    from { opacity: 0; transform: scale(0.9) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.inapp-alert-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
+}
+
+.inapp-alert-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inapp-alert-body {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.45;
+    margin-bottom: 12px;
+    max-width: 100%;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+}
+
+.inapp-alert-actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.inapp-alert-btn {
+    flex: 1;
+    padding: 11px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    transition: transform 0.15s, background 0.15s;
+}
+
+.inapp-alert-btn:active {
+    transform: scale(0.97);
+}
+
+.inapp-alert-btn.secondary {
+    background: var(--bg-input);
+    color: var(--text);
+}
+
+.inapp-alert-btn.primary {
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    color: #fff;
+    border-color: transparent;
+}
+
+/* ============================================================
    10. APPELS AUDIO / VIDÉO
    ============================================================ */
 .call-overlay {
@@ -1523,7 +1630,6 @@ html[data-theme="light"] .auth-error {
     font-size: 22px;
 }
 
-/* Appel entrant */
 .incoming-call-card {
     margin: auto;
     background: rgba(15, 23, 42, 0.92);
@@ -1692,5 +1798,16 @@ html[data-theme="light"] .auth-error {
 
     .image-editor-actions {
         padding: 8px 10px 14px;
+    }
+
+    .inapp-alert-card {
+        max-width: 300px;
+        padding: 18px 16px 14px;
+    }
+
+    .inapp-alert-avatar {
+        width: 54px;
+        height: 54px;
+        font-size: 20px;
     }
 }
