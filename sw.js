@@ -1,8 +1,8 @@
 // ============================================================
-// ZENOCHAT — Service Worker (PWA + Web Push)
+// ZENOCHAT — Service Worker (PWA + Web Push + Actions WhatsApp-like)
 // ============================================================
 
-const SW_VERSION = 'zenochat-sw-v2';
+const SW_VERSION = 'zenochat-sw-v3';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -21,19 +21,16 @@ self.addEventListener('activate', (event) => {
 });
 
 // ------------------------------------------------------------
-// FETCH handler (obligatoire pour proposer l'installation PWA)
-// On laisse tout passer au réseau (aucune mise en cache API/médias).
+// FETCH handler (obligatoire pour l'installation PWA)
 // ------------------------------------------------------------
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
 
-    // On ne touche pas aux API / médias / cross-origin
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
     event.respondWith(fetch(req).catch(() => {
-        // Si hors-ligne et requête navigation, on peut renvoyer l'index
         if (req.mode === 'navigate') {
             return caches.match('./index.html').then((cached) => cached || Response.error());
         }
@@ -42,7 +39,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ------------------------------------------------------------
-// WEB PUSH : réception d'une notification
+// WEB PUSH : réception
 // ------------------------------------------------------------
 self.addEventListener('push', (event) => {
     let payload = {};
@@ -54,6 +51,10 @@ self.addEventListener('push', (event) => {
         } catch {}
     }
 
+    const scope = self.registration.scope;
+    const iconUrl = new URL('icon-512.png', scope).href;
+    const badgeUrl = new URL('icon-512.png', scope).href;
+
     const title = payload.title || 'ZenoChat';
     const body = payload.body || 'Nouveau message';
     const chatId = payload.chatId || '';
@@ -61,13 +62,17 @@ self.addEventListener('push', (event) => {
 
     const options = {
         body,
-        icon: './icon-512.png',
-        badge: './icon-512.png',
+        icon: iconUrl,
+        badge: badgeUrl,
         tag: chatId ? `zc-chat-${chatId}` : 'zc-message',
         renotify: true,
         vibrate: [120, 60, 120],
         silent: false,
         requireInteraction: false,
+        actions: [
+            { action: 'reply', title: 'Répondre' },
+            { action: 'mark_read', title: 'Marquer comme lu' }
+        ],
         data: {
             chatId,
             senderName,
@@ -79,14 +84,15 @@ self.addEventListener('push', (event) => {
 });
 
 // ------------------------------------------------------------
-// Clic sur la notification -> ouvre / focus l'app et ouvre le chat
+// CLIC sur notification / action
 // ------------------------------------------------------------
 self.addEventListener('notificationclick', (event) => {
-    event.notification.close();
-
+    const action = event.action;
     const data = event.notification.data || {};
     const chatId = data.chatId || '';
     const targetUrl = data.url || (chatId ? `./?chat=${encodeURIComponent(chatId)}` : './');
+
+    event.notification.close();
 
     event.waitUntil((async () => {
         const allClients = await self.clients.matchAll({
@@ -94,22 +100,23 @@ self.addEventListener('notificationclick', (event) => {
             includeUncontrolled: true
         });
 
-        // 1) Si une fenêtre ZenoChat est déjà ouverte, on la focus + on envoie l'info
         for (const client of allClients) {
             if (!('focus' in client)) continue;
             try {
                 await client.focus();
-                if (chatId && 'postMessage' in client) {
-                    client.postMessage({
-                        type: 'zenochat-open-chat',
-                        chatId
-                    });
+                if ('postMessage' in client) {
+                    if (action === 'mark_read' && chatId) {
+                        client.postMessage({ type: 'zenochat-mark-read', chatId });
+                    } else if (chatId) {
+                        client.postMessage({ type: 'zenochat-open-chat', chatId });
+                    } else {
+                        client.postMessage({ type: 'zenochat-open-app' });
+                    }
                 }
                 return;
             } catch {}
         }
 
-        // 2) Sinon, on ouvre une nouvelle fenêtre sur la conversation
         if (self.clients.openWindow) {
             await self.clients.openWindow(targetUrl);
         }
@@ -117,19 +124,36 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // ------------------------------------------------------------
-// Message provenant de la page (ex : test de notification)
+// Message depuis la page
 // ------------------------------------------------------------
 self.addEventListener('message', (event) => {
     const data = event.data || {};
+
     if (data.type === 'zenochat-test-notification') {
-        const title = data.title || 'ZenoChat';
-        const body = data.body || 'Ceci est une notification de test.';
-        self.registration.showNotification(title, {
-            body,
-            icon: './icon-512.png',
-            badge: './icon-512.png',
+        const scope = self.registration.scope;
+        const iconUrl = new URL('icon-512.png', scope).href;
+        self.registration.showNotification(data.title || 'ZenoChat', {
+            body: data.body || 'Ceci est une notification de test.',
+            icon: iconUrl,
+            badge: iconUrl,
             vibrate: [120, 60, 120],
+            actions: [
+                { action: 'reply', title: 'Répondre' },
+                { action: 'mark_read', title: 'Marquer comme lu' }
+            ],
             data: { url: './' }
         });
     }
+});
+
+// ------------------------------------------------------------
+// Renouvellement automatique de l'abonnement push
+// ------------------------------------------------------------
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil((async () => {
+        const clients = await self.clients.matchAll({ type: 'window' });
+        for (const client of clients) {
+            try { client.postMessage({ type: 'zenochat-resubscribe-push' }); } catch {}
+        }
+    })());
 });
