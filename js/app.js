@@ -9,7 +9,7 @@ const USER_KEY = 'zenochat_user';
 const CHAT_BG_IMG_KEY = 'zenochat_chat_bg_id';
 const CHATS_CACHE_KEY = 'zenochat_chats_cache_v1';
 const MSG_CACHE_PREFIX = 'zenochat_msgs_v1_';
-const INSTALL_DISMISS_KEY = 'zenochat_install_dismissed';
+const AUTO_PUSH_TRIED_KEY = 'zenochat_auto_push_tried';
 
 const MAX_AVATARS = 5;
 const MAX_BACKGROUNDS = 5;
@@ -447,6 +447,11 @@ async function enterApp() {
     startAllPolling();
     await loadChats(true);
     await processPendingChat();
+
+    // Si l'application est lancée en mode installé, on tente d'activer les notifications automatiquement
+    if (isStandaloneMode()) {
+        setTimeout(() => { tryAutoEnablePush(); }, 600);
+    }
 }
 
 function consumeChatParamFromUrl() {
@@ -2127,7 +2132,7 @@ $('btn-chat-bg-reset').addEventListener('click', async () => {
 });
 
 // ============================================================
-// PWA : INSTALLATION
+// PWA : INSTALLATION (bouton toujours visible hors mode installé)
 // ============================================================
 function isStandaloneMode() {
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -2138,17 +2143,16 @@ function hideInstallBanner() {
 }
 
 function showInstallBanner() {
-    if (isStandaloneMode()) return;
-    if (localStorage.getItem(INSTALL_DISMISS_KEY) === '1') return;
+    if (isStandaloneMode()) { hideInstallBanner(); return; }
     const b = $('install-banner');
     if (b) b.classList.remove('hidden');
 }
 
 function updateInstallBannerVisibility() {
-    if (state.deferredInstallPrompt && !isStandaloneMode()) {
-        showInstallBanner();
-    } else if (isStandaloneMode()) {
+    if (isStandaloneMode()) {
         hideInstallBanner();
+    } else {
+        showInstallBanner();
     }
 }
 
@@ -2166,14 +2170,12 @@ function updateInstallUi() {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
     if (state.deferredInstallPrompt) {
         statusEl.textContent = "Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application.";
-        btn.classList.remove('hidden');
     } else if (isIOS) {
         statusEl.textContent = "Sur iPhone : touchez Partager (icône en bas) puis « Sur l’écran d’accueil ».";
-        btn.classList.remove('hidden');
     } else {
         statusEl.textContent = "Utilisez le menu du navigateur → « Installer l’application » (ou « Ajouter à l’écran d’accueil »).";
-        btn.classList.remove('hidden');
     }
+    btn.classList.remove('hidden');
 }
 
 async function promptInstall() {
@@ -2186,7 +2188,7 @@ async function promptInstall() {
             }
             state.deferredInstallPrompt = null;
             updateInstallUi();
-            hideInstallBanner();
+            updateInstallBannerVisibility();
         } catch {
             state.deferredInstallPrompt = null;
             updateInstallUi();
@@ -2214,21 +2216,22 @@ function setupInstallUi() {
         hideInstallBanner();
         updateInstallUi();
         showToast('ZenoChat installé !', 'success');
+        // Active automatiquement les notifications après installation
+        setTimeout(() => { tryAutoEnablePush(); }, 400);
     });
 
     const btnBanner = $('btn-install-banner');
     if (btnBanner) btnBanner.addEventListener('click', promptInstall);
 
+    // Le bouton "fermer" du bandeau n'est jamais affiché : le bandeau reste toujours visible
     const btnDismiss = $('btn-install-dismiss');
-    if (btnDismiss) btnDismiss.addEventListener('click', () => {
-        localStorage.setItem(INSTALL_DISMISS_KEY, '1');
-        hideInstallBanner();
-    });
+    if (btnDismiss) btnDismiss.classList.add('hidden');
 
     const btnInstall = $('btn-install-app');
     if (btnInstall) btnInstall.addEventListener('click', promptInstall);
 
     updateInstallUi();
+    updateInstallBannerVisibility();
 }
 
 // ============================================================
@@ -2296,29 +2299,29 @@ async function updatePushUi() {
     }
 }
 
-async function enablePushNotifications() {
+async function enablePushNotifications(silent = false) {
     try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-            showSettingsFeedback("Notifications non supportées sur ce navigateur", true);
-            return;
+            if (!silent) showSettingsFeedback("Notifications non supportées sur ce navigateur", true);
+            return false;
         }
-        const perm = await Notification.requestPermission();
+        const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
         if (perm !== 'granted') {
-            showSettingsFeedback("Autorisation refusée. Autorisez les notifications dans le navigateur.", true);
+            if (!silent) showSettingsFeedback("Autorisation refusée. Autorisez les notifications dans le navigateur.", true);
             updatePushUi();
-            return;
+            return false;
         }
 
         const reg = await ensureServiceWorker();
         if (!reg) {
-            showSettingsFeedback("Service Worker indisponible", true);
-            return;
+            if (!silent) showSettingsFeedback("Service Worker indisponible", true);
+            return false;
         }
 
         const keyData = await api('/push/key');
         if (!keyData || !keyData.publicKey) {
-            showSettingsFeedback("Clé de notification indisponible", true);
-            return;
+            if (!silent) showSettingsFeedback("Clé de notification indisponible", true);
+            return false;
         }
 
         const applicationServerKey = urlBase64ToUint8Array(keyData.publicKey);
@@ -2335,12 +2338,14 @@ async function enablePushNotifications() {
             body: { subscription: sub.toJSON() }
         });
 
-        showSettingsFeedback('Notifications activées');
+        if (!silent) showSettingsFeedback('Notifications activées');
         updatePushUi();
+        return true;
     } catch (err) {
         console.error('Enable push error:', err);
-        showSettingsFeedback(err.message || "Impossible d'activer les notifications", true);
+        if (!silent) showSettingsFeedback(err.message || "Impossible d'activer les notifications", true);
         updatePushUi();
+        return false;
     }
 }
 
@@ -2364,11 +2369,46 @@ async function disablePushNotifications() {
     }
 }
 
+// Tente d'activer / ré-abonner les notifications automatiquement (au lancement de l'app installée)
+async function tryAutoEnablePush() {
+    try {
+        if (!state.token || !state.user) return;
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+
+        const reg = await ensureServiceWorker();
+        if (!reg) return;
+
+        if (Notification.permission === 'granted') {
+            // Ré-abonnement silencieux si besoin
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                const keyData = await api('/push/key');
+                if (!keyData || !keyData.publicKey) return;
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+                });
+            }
+            await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+            updatePushUi();
+            return;
+        }
+
+        if (Notification.permission === 'default') {
+            if (localStorage.getItem(AUTO_PUSH_TRIED_KEY) === '1') return;
+            localStorage.setItem(AUTO_PUSH_TRIED_KEY, '1');
+            await enablePushNotifications(true);
+        }
+    } catch (err) {
+        console.warn('tryAutoEnablePush:', err);
+    }
+}
+
 async function sendTestNotification() {
     try {
         if (!('Notification' in window) || Notification.permission !== 'granted') {
             showSettingsFeedback("Autorisez d'abord les notifications (bouton Activer).", true);
-            await enablePushNotifications();
+            await enablePushNotifications(false);
             return;
         }
         const reg = await ensureServiceWorker();
@@ -2390,15 +2430,29 @@ async function sendTestNotification() {
     }
 }
 
-$('btn-enable-push').addEventListener('click', enablePushNotifications);
+$('btn-enable-push').addEventListener('click', () => enablePushNotifications(false));
 $('btn-disable-push').addEventListener('click', disablePushNotifications);
 $('btn-test-push')?.addEventListener('click', sendTestNotification);
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
-        if (e.data && e.data.type === 'zenochat-open-chat' && e.data.chatId) {
-            if (state.user && state.token) openChatById(e.data.chatId);
-            else state.pendingChatId = e.data.chatId;
+        const d = e.data || {};
+        if (d.type === 'zenochat-open-chat' && d.chatId) {
+            if (state.user && state.token) openChatById(d.chatId);
+            else state.pendingChatId = d.chatId;
+        } else if (d.type === 'zenochat-mark-read' && d.chatId) {
+            if (state.user && state.token) {
+                if (state.activeChatUser && state.activeChatUser.id === d.chatId) {
+                    loadMessages(false);
+                } else {
+                    // Marque les messages comme lus sans ouvrir la conversation
+                    api(`/messages?with=${encodeURIComponent(d.chatId)}`)
+                        .then(() => loadChats(true))
+                        .catch(() => {});
+                }
+            }
+        } else if (d.type === 'zenochat-resubscribe-push') {
+            tryAutoEnablePush();
         }
     });
 }
