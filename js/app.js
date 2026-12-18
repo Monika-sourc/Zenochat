@@ -1,5 +1,6 @@
 // ============================================================
-// ZENOCHAT — Logique frontend robuste (Worker v2 + D1)
+// ZENOCHAT — Logique frontend complète
+// Worker v3 : vidéos par morceaux, éditeur d'image, Web Push
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -12,6 +13,8 @@ const MSG_CACHE_PREFIX = 'zenochat_msgs_v1_';
 const MAX_AVATARS = 5;
 const MAX_BACKGROUNDS = 5;
 const MAX_MEDIA_BYTES = 380 * 1024;
+const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const CHUNK_BYTES = 240 * 1024;
 
 const state = {
     token: localStorage.getItem(TOKEN_KEY) || null,
@@ -19,7 +22,6 @@ const state = {
     chats: [],
     chatsSig: '',
     loadingChats: false,
-    chatsCacheLoaded: false,
     activeChatUser: null,
     activeMessages: [],
     loadingMessages: false,
@@ -39,6 +41,9 @@ const state = {
     recTimer: null,
     recSeconds: 0,
     recCancelled: false,
+    voiceTargetId: null,
+    uploadingMedia: false,
+    pendingChatId: null,
     incomingCall: null,
     call: null,
     pc: null,
@@ -53,13 +58,33 @@ const state = {
     booted: false
 };
 
-// État du rendu incrémental des messages
 const msgRender = {
     chatId: null,
-    rows: new Map(), // id -> { el, contentSig, metaSig }
+    rows: new Map(),
     emptyShown: false,
     loadingShown: false,
     errorShown: false
+};
+
+const imgEditor = {
+    open: false,
+    mediaId: null,
+    targetUserId: null,
+    sourceImage: null,
+    initialW: 0,
+    initialH: 0,
+    baseCanvas: null,
+    annotCanvas: null,
+    viewCanvas: null,
+    annotCtx: null,
+    viewCtx: null,
+    tool: 'pen',
+    color: '#ef4444',
+    drawing: false,
+    lastPoint: null,
+    cropStart: null,
+    cropRect: null,
+    undoStack: []
 };
 
 // ============================================================
@@ -152,7 +177,7 @@ function applyAvatar(el, user) {
 }
 
 // ============================================================
-// ÉCRAN DE DÉMARRAGE (évite le flash de la page de connexion)
+// ÉCRAN DE DÉMARRAGE
 // ============================================================
 function showBootSplash() {
     const el = document.createElement('div');
@@ -181,7 +206,7 @@ function hideBootSplash(el) {
 }
 
 // ============================================================
-// API (ne déconnecte pas en cas de coupure réseau)
+// API
 // ============================================================
 async function api(path, options = {}) {
     const headers = { 'Accept': 'application/json', ...(options.headers || {}) };
@@ -231,7 +256,6 @@ function clearSession() {
     cleanupCall(true);
     state.chats = [];
     state.chatsSig = '';
-    state.chatsCacheLoaded = false;
     state.activeChatUser = null;
     state.activeMessages = [];
     state.loadingMessages = false;
@@ -239,6 +263,7 @@ function clearSession() {
     state.msgFetchingChatId = null;
     resetMessageRenderer();
     hideMsgActionMenu();
+    closeImageEditorUi();
     $('edit-bar').classList.add('hidden');
     $('settings-screen').classList.add('hidden');
     $('profile-modal').classList.add('hidden');
@@ -282,8 +307,7 @@ function pushNav(view) {
     } catch {}
 }
 
-function onPopState(e) {
-    // Pendant un appel actif : on reste dans l'appel
+function onPopState() {
     if (state.call) {
         if (!history.state || history.state.zc !== 'chat') {
             try { history.pushState({ zc: 'chat' }, '', location.href); } catch {}
@@ -291,9 +315,13 @@ function onPopState(e) {
         return;
     }
 
-    // Pendant une sonnerie entrante : Retour = refuser
     if (state.incomingCall) {
         rejectIncomingCall();
+        return;
+    }
+
+    if (!$('image-editor-modal').classList.contains('hidden')) {
+        closeImageEditorUi();
         return;
     }
 
@@ -386,7 +414,7 @@ $('btn-logout').addEventListener('click', async () => {
 });
 
 // ============================================================
-// NAVIGATION ÉCRANS
+// ÉCRANS
 // ============================================================
 function showAuthScreen() {
     $('auth-screen').classList.remove('hidden');
@@ -394,6 +422,7 @@ function showAuthScreen() {
     $('chat-screen').classList.add('hidden');
     $('settings-screen').classList.add('hidden');
     $('profile-modal').classList.add('hidden');
+    $('image-editor-modal').classList.add('hidden');
     try { history.replaceState({ zc: 'auth' }, '', location.href); } catch {}
 }
 
@@ -418,10 +447,50 @@ async function enterApp() {
     renderChats(true);
     startAllPolling();
     await loadChats(true);
+    await processPendingChat();
+}
+
+function consumeChatParamFromUrl() {
+    try {
+        const params = new URLSearchParams(location.search);
+        const cid = params.get('chat');
+        if (cid) {
+            state.pendingChatId = cid;
+            params.delete('chat');
+            const qs = params.toString();
+            history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : ''));
+        }
+    } catch {}
+}
+
+async function processPendingChat() {
+    if (!state.pendingChatId) return;
+    if (!state.user || !state.token) return;
+    const cid = state.pendingChatId;
+    state.pendingChatId = null;
+    await openChatById(cid);
+}
+
+async function openChatById(userId) {
+    if (!userId) return;
+    if (!state.user || !state.token) {
+        state.pendingChatId = userId;
+        return;
+    }
+    if (state.call) return;
+    try {
+        const data = await api(`/user?id=${encodeURIComponent(userId)}`);
+        if (data && data.user) {
+            if (data.user.id === state.user.id) return;
+            openChat(data.user);
+        }
+    } catch (err) {
+        showToast(err.message || 'Discussion introuvable', 'error');
+    }
 }
 
 // ============================================================
-// CACHE DISCUSSIONS
+// CACHES
 // ============================================================
 function saveChatsCache() {
     if (!state.user) return;
@@ -445,9 +514,6 @@ function restoreChatsCache() {
     } catch {}
 }
 
-// ============================================================
-// CACHE MESSAGES
-// ============================================================
 function msgCacheKey(otherId) {
     return `${MSG_CACHE_PREFIX}${state.user ? state.user.id : 'anon'}_${otherId}`;
 }
@@ -474,7 +540,7 @@ function loadMessagesCache(otherId) {
 }
 
 // ============================================================
-// POLLING GLOBAL
+// POLLING
 // ============================================================
 function startAllPolling() {
     stopAllPolling();
@@ -506,7 +572,7 @@ function stopAllPolling() {
 }
 
 // ============================================================
-// LISTE DES DISCUSSIONS
+// DISCUSSIONS
 // ============================================================
 async function loadChats(silent = true) {
     if (state.loadingChats) return;
@@ -602,7 +668,7 @@ function renderChats(force = false) {
 }
 
 // ============================================================
-// NOUVEAU CHAT PAR NUMÉRO
+// RECHERCHE PAR NUMÉRO
 // ============================================================
 $('btn-lookup').addEventListener('click', lookupAndOpen);
 $('lookup-phone').addEventListener('keydown', (e) => {
@@ -761,7 +827,7 @@ async function loadMessages(scrollToBottom = false) {
 }
 
 // ============================================================
-// RENDU INCRÉMENTAL DES MESSAGES (pas de clignotement)
+// RENDU INCRÉMENTAL DES MESSAGES
 // ============================================================
 function resetMessageRenderer() {
     msgRender.chatId = null;
@@ -807,7 +873,7 @@ function buildMessageRow(m) {
     } else {
         let mediaHtml = '';
         if (m.mediaId && m.mediaType === 'image') {
-            mediaHtml = `<div class="msg-media-wrap"><img class="msg-media-img" loading="lazy" src="${mediaUrl(m.mediaId)}" alt="Photo"></div>`;
+            mediaHtml = `<div class="msg-media-wrap"><img class="msg-media-img" loading="lazy" src="${mediaUrl(m.mediaId)}" data-media-id="${escapeHtml(m.mediaId)}" alt="Photo"></div>`;
         } else if (m.mediaId && m.mediaType === 'video') {
             mediaHtml = `<div class="msg-media-wrap"><video class="msg-media-video" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></video></div>`;
         } else if (m.mediaId && m.mediaType === 'audio') {
@@ -842,7 +908,6 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
     const prevScrollTop = area.scrollTop;
     const wasAtBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 90;
 
-    // Aucun message
     if (!state.activeMessages.length) {
         if (state.loadingMessages) {
             if (!msgRender.loadingShown) {
@@ -890,7 +955,6 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
         return;
     }
 
-    // Il y a des messages : enlever les placeholders
     if (msgRender.loadingShown || msgRender.emptyShown || msgRender.errorShown || area.querySelector('.empty-state')) {
         area.innerHTML = '';
         msgRender.loadingShown = false;
@@ -901,7 +965,6 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
 
     const desiredIds = new Set(state.activeMessages.map((m) => m.id));
 
-    // Supprimer les lignes obsolètes
     for (const [id, info] of Array.from(msgRender.rows.entries())) {
         if (!desiredIds.has(id)) {
             info.el.remove();
@@ -909,7 +972,6 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
         }
     }
 
-    // Ajouter / mettre à jour
     for (const m of state.activeMessages) {
         const contentSig = contentSigOf(m);
         const metaSig = metaSigOf(m);
@@ -934,7 +996,6 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
         }
     }
 
-    // Vérifier l'ordre du DOM
     const domIds = Array.from(area.children)
         .map((ch) => ch.dataset.msgId)
         .filter(Boolean);
@@ -964,12 +1025,17 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
     }
 }
 
-// Délégation de clic sur les bulles (une seule fois)
 function setupMessageClickDelegate() {
     const area = $('messages-area');
     if (!area || area._zcDelegated) return;
     area._zcDelegated = true;
     area.addEventListener('click', (e) => {
+        const imgEl = e.target.closest('.msg-media-img');
+        if (imgEl) {
+            e.stopPropagation();
+            openImageEditor(imgEl.dataset.mediaId);
+            return;
+        }
         const bubble = e.target.closest('.msg-bubble');
         if (!bubble) return;
         if (bubble.dataset.own !== '1') return;
@@ -1029,7 +1095,7 @@ $('message-input').addEventListener('input', (e) => {
 });
 
 // ============================================================
-// MENU ACTION MESSAGE (MODIFIER / SUPPRIMER)
+// MENU ACTION MESSAGE
 // ============================================================
 function openMsgActionMenu(msgId, hasText) {
     state.selectedMsgId = msgId;
@@ -1102,7 +1168,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================================
-// MÉDIAS : IMAGE / VIDÉO / VOCAL
+// MÉDIAS : compression / upload / envoi
 // ============================================================
 function fileToDataURL(file) {
     return new Promise((resolve, reject) => {
@@ -1116,8 +1182,9 @@ function fileToDataURL(file) {
 function loadImage(src) {
     return new Promise((resolve, reject) => {
         const img = new Image();
+        img.crossOrigin = 'anonymous';
         img.onload = () => resolve(img);
-        img.onerror = reject;
+        img.onerror = () => reject(new Error('Image introuvable'));
         img.src = src;
     });
 }
@@ -1152,6 +1219,34 @@ async function compressImageFile(file, maxDim = 900, quality = 0.72, maxBinaryBy
     return out;
 }
 
+async function compressCanvasToDataUrl(sourceCanvas, maxDim = 1400, quality = 0.82, maxBinaryBytes = MAX_MEDIA_BYTES) {
+    let cvs = sourceCanvas;
+    let scale = Math.min(1, maxDim / Math.max(cvs.width, cvs.height));
+    if (scale < 1) {
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(cvs.width * scale));
+        c.height = Math.max(1, Math.round(cvs.height * scale));
+        c.getContext('2d').drawImage(cvs, 0, 0, c.width, c.height);
+        cvs = c;
+    }
+
+    let q = quality;
+    let out = cvs.toDataURL('image/jpeg', q);
+    while (out.length * 3 / 4 > maxBinaryBytes && q > 0.35) {
+        q -= 0.08;
+        out = cvs.toDataURL('image/jpeg', q);
+    }
+    while (out.length * 3 / 4 > maxBinaryBytes && cvs.width > 200) {
+        const c = document.createElement('canvas');
+        c.width = Math.round(cvs.width * 0.8);
+        c.height = Math.round(cvs.height * 0.8);
+        c.getContext('2d').drawImage(cvs, 0, 0, c.width, c.height);
+        cvs = c;
+        out = cvs.toDataURL('image/jpeg', 0.65);
+    }
+    return out;
+}
+
 async function uploadMedia(kind, dataUrl, mime) {
     return api('/media', {
         method: 'POST',
@@ -1159,27 +1254,62 @@ async function uploadMedia(kind, dataUrl, mime) {
     });
 }
 
-async function sendMediaMessage(mediaId, mediaMeta = null, content = '') {
-    if (!state.activeChatUser) return null;
-    const toUserId = state.activeChatUser.id;
+async function uploadVideoChunked(file) {
+    if (file.size > MAX_VIDEO_BYTES) {
+        throw new Error('Vidéo trop volumineuse (max 20 Mo).');
+    }
+    const mime = file.type || 'video/mp4';
+    const totalSize = file.size;
+    const totalChunks = Math.max(1, Math.ceil(totalSize / CHUNK_BYTES));
+    let mediaId = null;
+
+    for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_BYTES;
+        const end = Math.min(totalSize, start + CHUNK_BYTES);
+        const blob = file.slice(start, end);
+        const dataUrl = await fileToDataURL(blob);
+        const comma = dataUrl.indexOf(',');
+        const base64 = comma !== -1 ? dataUrl.slice(comma + 1) : dataUrl;
+
+        const body = {
+            kind: 'video',
+            chunkIndex: i,
+            totalChunks,
+            mime,
+            totalSize,
+            data: base64
+        };
+        if (mediaId) body.mediaId = mediaId;
+
+        const res = await api('/media', { method: 'POST', body });
+        if (i === 0) mediaId = res.id;
+    }
+    return { id: mediaId, mime, size: totalSize };
+}
+
+async function sendMediaMessageTo(targetUserId, mediaId, mediaMeta = null, content = '') {
+    if (!targetUserId) return null;
     const res = await api('/messages', {
         method: 'POST',
         body: {
-            toUserId,
+            toUserId: targetUserId,
             content,
             mediaId,
             mediaMeta
         }
     });
-    if (res && res.message && state.activeChatUser && state.activeChatUser.id === toUserId) {
+    if (res && res.message && state.activeChatUser && state.activeChatUser.id === targetUserId) {
         mergeLocalMessage(res.message);
         renderMessages(true);
         loadMessages(false);
+    } else {
+        loadChats(true);
     }
     return res;
 }
 
 $('btn-attach-media').addEventListener('click', () => {
+    if (state.uploadingMedia) return;
     $('input-media-file').value = '';
     $('input-media-file').click();
 });
@@ -1188,32 +1318,41 @@ $('input-media-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !state.activeChatUser) return;
 
+    const targetId = state.activeChatUser.id;
+    const name = file.name || '';
+    const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(name);
+
+    state.uploadingMedia = true;
+    $('btn-attach-media').disabled = true;
+
     try {
-        if (file.type.startsWith('image/')) {
+        if (isImage) {
             if (file.size > 15 * 1024 * 1024) { showToast('Image trop lourde (max 15 Mo)', 'error'); return; }
             showToast('Compression de la photo...', 'info');
             const dataUrl = await compressImageFile(file, 1000, 0.72, MAX_MEDIA_BYTES);
             const up = await uploadMedia('image', dataUrl, 'image/jpeg');
-            await sendMediaMessage(up.id, { name: file.name }, '');
+            await sendMediaMessageTo(targetId, up.id, { name }, '');
             showToast('Photo envoyée', 'success');
-        } else if (file.type.startsWith('video/')) {
-            if (file.size > MAX_MEDIA_BYTES) {
-                showToast('Vidéo trop volumineuse (max ~380 Ko). Choisissez une vidéo plus courte.', 'error');
-                return;
-            }
-            const dataUrl = await fileToDataURL(file);
-            const up = await uploadMedia('video', dataUrl, file.type || 'video/mp4');
-            await sendMediaMessage(up.id, { name: file.name }, '');
+        } else if (isVideo) {
+            showToast('Envoi de la vidéo en cours...', 'info');
+            const up = await uploadVideoChunked(file);
+            await sendMediaMessageTo(targetId, up.id, { name, size: up.size }, '');
             showToast('Vidéo envoyée', 'success');
         } else {
             showToast('Type de fichier non supporté', 'error');
         }
     } catch (err) {
         showToast(err.message || "Impossible d'envoyer le média", 'error');
+    } finally {
+        state.uploadingMedia = false;
+        $('btn-attach-media').disabled = false;
     }
 });
 
-// ---------- Enregistrement vocal ----------
+// ============================================================
+// MESSAGE VOCAL
+// ============================================================
 function pickAudioMime() {
     const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
     for (const c of candidates) {
@@ -1236,6 +1375,7 @@ async function startVoiceRecording() {
         state.recStream = stream;
         state.recSeconds = 0;
         state.recCancelled = false;
+        state.voiceTargetId = state.activeChatUser.id;
 
         const mime = pickAudioMime();
         const opts = { audioBitsPerSecond: 32000 };
@@ -1250,6 +1390,7 @@ async function startVoiceRecording() {
             state.recTimer = null;
             const wasCancelled = state.recCancelled;
             const seconds = state.recSeconds;
+            const targetId = state.voiceTargetId;
             stopVoiceTracks();
             state.recorder = null;
             $('voice-rec-bar').classList.add('hidden');
@@ -1265,7 +1406,7 @@ async function startVoiceRecording() {
             try {
                 const dataUrl = await fileToDataURL(blob);
                 const up = await uploadMedia('audio', dataUrl, blob.type || 'audio/webm');
-                await sendMediaMessage(up.id, { duration: seconds }, '');
+                await sendMediaMessageTo(targetId, up.id, { duration: seconds }, '');
                 showToast('Message vocal envoyé', 'success');
             } catch (err) {
                 showToast(err.message || "Impossible d'envoyer le vocal", 'error');
@@ -1315,7 +1456,376 @@ $('btn-voice-cancel').addEventListener('click', () => {
 });
 
 // ============================================================
-// PROFIL DE L'AUTRE (CLIC SUR L'EN-TÊTE)
+// VISIONNEUSE / ÉDITEUR D'IMAGE
+// ============================================================
+function setEditorTool(tool) {
+    if (tool === 'reset') {
+        resetEditorImage();
+        imgEditor.tool = 'pen';
+        document.querySelectorAll('.editor-tool[data-tool]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.tool === 'pen');
+        });
+        return;
+    }
+    imgEditor.tool = tool;
+    document.querySelectorAll('.editor-tool[data-tool]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tool === tool);
+    });
+}
+
+function composeEditor(drawCropRect = true) {
+    const v = imgEditor.viewCanvas;
+    if (!v || !imgEditor.baseCanvas || !imgEditor.annotCanvas) return;
+    const ctx = imgEditor.viewCtx;
+    ctx.clearRect(0, 0, v.width, v.height);
+    ctx.drawImage(imgEditor.baseCanvas, 0, 0);
+    ctx.drawImage(imgEditor.annotCanvas, 0, 0);
+    if (drawCropRect && imgEditor.cropRect) {
+        const r = imgEditor.cropRect;
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = Math.max(2, v.width / 500);
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        ctx.restore();
+    }
+}
+
+function pushEditorUndo() {
+    if (!imgEditor.baseCanvas || !imgEditor.annotCanvas) return;
+    const snap = {
+        w: imgEditor.baseCanvas.width,
+        h: imgEditor.baseCanvas.height,
+        base: imgEditor.baseCanvas.toDataURL('image/jpeg', 0.85),
+        annot: imgEditor.annotCanvas.toDataURL('image/png')
+    };
+    imgEditor.undoStack.push(snap);
+    if (imgEditor.undoStack.length > 8) imgEditor.undoStack.shift();
+}
+
+async function restoreEditorSnapshot(snap) {
+    if (!snap) return;
+    try {
+        const baseImg = await loadImage(snap.base);
+        const annImg = snap.annot ? await loadImage(snap.annot) : null;
+
+        imgEditor.baseCanvas.width = snap.w;
+        imgEditor.baseCanvas.height = snap.h;
+        imgEditor.baseCanvas.getContext('2d').drawImage(baseImg, 0, 0, snap.w, snap.h);
+
+        imgEditor.annotCanvas.width = snap.w;
+        imgEditor.annotCanvas.height = snap.h;
+        imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
+        if (annImg) {
+            imgEditor.annotCtx.clearRect(0, 0, snap.w, snap.h);
+            imgEditor.annotCtx.drawImage(annImg, 0, 0, snap.w, snap.h);
+        }
+
+        const v = imgEditor.viewCanvas;
+        v.width = snap.w;
+        v.height = snap.h;
+        imgEditor.viewCtx = v.getContext('2d');
+        composeEditor();
+    } catch (err) {
+        console.warn('Undo restore error', err);
+    }
+}
+
+async function undoEditor() {
+    const snap = imgEditor.undoStack.pop();
+    if (!snap) return;
+    await restoreEditorSnapshot(snap);
+}
+
+function resetEditorImage() {
+    if (!imgEditor.sourceImage) return;
+    const w = imgEditor.initialW;
+    const h = imgEditor.initialH;
+    imgEditor.baseCanvas.width = w;
+    imgEditor.baseCanvas.height = h;
+    imgEditor.baseCanvas.getContext('2d').clearRect(0, 0, w, h);
+    imgEditor.baseCanvas.getContext('2d').drawImage(imgEditor.sourceImage, 0, 0, w, h);
+
+    imgEditor.annotCanvas.width = w;
+    imgEditor.annotCanvas.height = h;
+    imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
+
+    const v = imgEditor.viewCanvas;
+    v.width = w;
+    v.height = h;
+    imgEditor.viewCtx = v.getContext('2d');
+
+    imgEditor.undoStack = [];
+    imgEditor.cropRect = null;
+    imgEditor.cropStart = null;
+    imgEditor.drawing = false;
+    composeEditor();
+}
+
+function getEditorPoint(e) {
+    const v = imgEditor.viewCanvas;
+    const rect = v.getBoundingClientRect();
+    return {
+        x: (e.clientX - rect.left) * (v.width / rect.width),
+        y: (e.clientY - rect.top) * (v.height / rect.height)
+    };
+}
+
+function currentEditorLineWidth() {
+    const w = imgEditor.viewCanvas ? imgEditor.viewCanvas.width : 800;
+    if (imgEditor.tool === 'marker') return Math.max(10, w / 90);
+    if (imgEditor.tool === 'eraser') return Math.max(12, w / 80);
+    return Math.max(3, w / 240);
+}
+
+function editorPointerDown(e) {
+    if (!imgEditor.baseCanvas || !imgEditor.open) return;
+    e.preventDefault();
+    const p = getEditorPoint(e);
+
+    if (imgEditor.tool === 'crop') {
+        pushEditorUndo();
+        imgEditor.drawing = true;
+        imgEditor.cropStart = p;
+        imgEditor.cropRect = { x: p.x, y: p.y, w: 0, h: 0 };
+        try { imgEditor.viewCanvas.setPointerCapture(e.pointerId); } catch {}
+        composeEditor();
+        return;
+    }
+
+    pushEditorUndo();
+    imgEditor.drawing = true;
+    imgEditor.lastPoint = p;
+
+    const ctx = imgEditor.annotCtx;
+    if (!ctx) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = imgEditor.tool === 'eraser' ? 'destination-out' : 'source-over';
+    ctx.globalAlpha = imgEditor.tool === 'marker' ? 0.35 : 1;
+    ctx.strokeStyle = imgEditor.color;
+    ctx.lineWidth = currentEditorLineWidth();
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + 0.01, p.y + 0.01);
+    ctx.stroke();
+    ctx.restore();
+    composeEditor();
+}
+
+function editorPointerMove(e) {
+    if (!imgEditor.drawing || !imgEditor.open) return;
+    e.preventDefault();
+    const p = getEditorPoint(e);
+
+    if (imgEditor.tool === 'crop' && imgEditor.cropStart) {
+        const x = Math.min(imgEditor.cropStart.x, p.x);
+        const y = Math.min(imgEditor.cropStart.y, p.y);
+        const w = Math.abs(p.x - imgEditor.cropStart.x);
+        const h = Math.abs(p.y - imgEditor.cropStart.y);
+        imgEditor.cropRect = { x, y, w, h };
+        composeEditor();
+        return;
+    }
+
+    const ctx = imgEditor.annotCtx;
+    if (!ctx || !imgEditor.lastPoint) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalCompositeOperation = imgEditor.tool === 'eraser' ? 'destination-out' : 'source-over';
+    ctx.globalAlpha = imgEditor.tool === 'marker' ? 0.35 : 1;
+    ctx.strokeStyle = imgEditor.color;
+    ctx.lineWidth = currentEditorLineWidth();
+    ctx.beginPath();
+    ctx.moveTo(imgEditor.lastPoint.x, imgEditor.lastPoint.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    ctx.restore();
+
+    imgEditor.lastPoint = p;
+    composeEditor();
+}
+
+function editorPointerUp(e) {
+    if (!imgEditor.drawing || !imgEditor.open) return;
+    imgEditor.drawing = false;
+    try { imgEditor.viewCanvas.releasePointerCapture(e.pointerId); } catch {}
+
+    if (imgEditor.tool === 'crop' && imgEditor.cropStart) {
+        const r = imgEditor.cropRect;
+        imgEditor.cropStart = null;
+        imgEditor.cropRect = null;
+
+        const v = imgEditor.viewCanvas;
+        if (r && r.w >= 20 && r.h >= 20) {
+            const x = Math.max(0, Math.round(r.x));
+            const y = Math.max(0, Math.round(r.y));
+            const w = Math.min(v.width - x, Math.round(r.w));
+            const h = Math.min(v.height - y, Math.round(r.h));
+
+            if (w > 10 && h > 10) {
+                composeEditor(false);
+                const cropped = document.createElement('canvas');
+                cropped.width = w;
+                cropped.height = h;
+                cropped.getContext('2d').drawImage(v, x, y, w, h, 0, 0, w, h);
+
+                imgEditor.baseCanvas.width = w;
+                imgEditor.baseCanvas.height = h;
+                imgEditor.baseCanvas.getContext('2d').clearRect(0, 0, w, h);
+                imgEditor.baseCanvas.getContext('2d').drawImage(cropped, 0, 0);
+
+                imgEditor.annotCanvas.width = w;
+                imgEditor.annotCanvas.height = h;
+                imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
+
+                v.width = w;
+                v.height = h;
+                imgEditor.viewCtx = v.getContext('2d');
+                composeEditor();
+            } else {
+                composeEditor();
+            }
+        } else {
+            composeEditor();
+        }
+        return;
+    }
+
+    imgEditor.lastPoint = null;
+}
+
+async function openImageEditor(mediaId) {
+    if (!mediaId) return;
+    if (!state.activeChatUser) return;
+
+    imgEditor.mediaId = mediaId;
+    imgEditor.targetUserId = state.activeChatUser.id;
+    imgEditor.open = true;
+
+    $('img-editor-title').textContent = 'Modifier l’image';
+    $('img-editor-send-label').textContent = 'Envoyer';
+    $('image-editor-modal').classList.remove('hidden');
+    pushNav('image-editor');
+
+    try {
+        const img = await loadImage(mediaUrl(mediaId));
+        const maxDim = 1400;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+        const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+
+        imgEditor.sourceImage = img;
+        imgEditor.initialW = w;
+        imgEditor.initialH = h;
+
+        imgEditor.baseCanvas = document.createElement('canvas');
+        imgEditor.baseCanvas.width = w;
+        imgEditor.baseCanvas.height = h;
+        imgEditor.baseCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        imgEditor.annotCanvas = document.createElement('canvas');
+        imgEditor.annotCanvas.width = w;
+        imgEditor.annotCanvas.height = h;
+        imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
+
+        const v = $('img-editor-canvas');
+        v.width = w;
+        v.height = h;
+        imgEditor.viewCanvas = v;
+        imgEditor.viewCtx = v.getContext('2d');
+
+        imgEditor.undoStack = [];
+        imgEditor.cropRect = null;
+        imgEditor.cropStart = null;
+        imgEditor.drawing = false;
+        imgEditor.lastPoint = null;
+        imgEditor.color = $('editor-color') ? $('editor-color').value : '#ef4444';
+
+        setEditorTool('pen');
+        composeEditor();
+    } catch (err) {
+        showToast("Impossible de charger l'image", 'error');
+        requestCloseImageEditor();
+    }
+}
+
+function closeImageEditorUi() {
+    imgEditor.open = false;
+    imgEditor.mediaId = null;
+    imgEditor.targetUserId = null;
+    imgEditor.drawing = false;
+    imgEditor.lastPoint = null;
+    imgEditor.cropStart = null;
+    imgEditor.cropRect = null;
+    imgEditor.undoStack = [];
+    $('image-editor-modal').classList.add('hidden');
+}
+
+function requestCloseImageEditor() {
+    if (history.state && history.state.zc === 'image-editor') {
+        history.back();
+    } else {
+        closeImageEditorUi();
+    }
+}
+
+async function sendEditedImage() {
+    const targetId = imgEditor.targetUserId || (state.activeChatUser ? state.activeChatUser.id : null);
+    if (!targetId) { showToast('Aucune discussion active', 'error'); return; }
+    const v = imgEditor.viewCanvas;
+    if (!v) return;
+
+    const btn = $('btn-img-editor-send');
+    btn.disabled = true;
+    try {
+        imgEditor.cropRect = null;
+        composeEditor(false);
+        const dataUrl = await compressCanvasToDataUrl(v, 1400, 0.82, MAX_MEDIA_BYTES);
+        const up = await uploadMedia('image', dataUrl, 'image/jpeg');
+        await sendMediaMessageTo(targetId, up.id, { edited: true }, '');
+        showToast('Image envoyée', 'success');
+        requestCloseImageEditor();
+    } catch (err) {
+        showToast(err.message || "Impossible d'envoyer l'image", 'error');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function setupImageEditorEvents() {
+    const canvas = $('img-editor-canvas');
+    if (!canvas || canvas._zcEditorEvents) return;
+    canvas._zcEditorEvents = true;
+
+    canvas.addEventListener('pointerdown', editorPointerDown);
+    canvas.addEventListener('pointermove', editorPointerMove);
+    canvas.addEventListener('pointerup', editorPointerUp);
+    canvas.addEventListener('pointercancel', editorPointerUp);
+    canvas.addEventListener('pointerleave', (e) => {
+        if (imgEditor.drawing && imgEditor.tool !== 'crop') {
+            imgEditor.lastPoint = null;
+        }
+    });
+
+    $('btn-img-editor-close').addEventListener('click', requestCloseImageEditor);
+    $('btn-img-editor-cancel').addEventListener('click', requestCloseImageEditor);
+    $('btn-img-editor-undo').addEventListener('click', undoEditor);
+    $('btn-img-editor-send').addEventListener('click', sendEditedImage);
+
+    document.querySelectorAll('.editor-tool[data-tool]').forEach((btn) => {
+        btn.addEventListener('click', () => setEditorTool(btn.dataset.tool));
+    });
+
+    $('editor-color').addEventListener('input', (e) => {
+        imgEditor.color = e.target.value;
+    });
+}
+
+// ============================================================
+// PROFIL DE L'AUTRE
 // ============================================================
 function openProfileUi() {
     const u = state.activeChatUser;
@@ -1347,7 +1857,7 @@ $('profile-modal').addEventListener('click', (e) => {
 });
 
 // ============================================================
-// PARAMÈTRES DU PROFIL
+// PARAMÈTRES / PROFIL
 // ============================================================
 function openSettings() {
     const u = state.user;
@@ -1361,6 +1871,7 @@ function openSettings() {
     $('settings-feedback').classList.add('hidden');
     $('settings-screen').classList.remove('hidden');
     pushNav('settings');
+    updatePushUi();
 }
 
 function closeSettingsUi() {
@@ -1404,7 +1915,6 @@ $('btn-save-profile').addEventListener('click', async () => {
     }
 });
 
-// ---------- Médias de profil / fond ----------
 function renderSettingsMedia() {
     const u = state.user;
     if (!u) return;
@@ -1569,7 +2079,6 @@ $('input-bg-file').addEventListener('change', async (e) => {
     }
 });
 
-// ---------- Thèmes ----------
 document.querySelectorAll('.theme-option').forEach((btn) => {
     btn.addEventListener('click', async () => {
         const theme = btn.dataset.theme;
@@ -1585,7 +2094,6 @@ document.querySelectorAll('.theme-option').forEach((btn) => {
     });
 });
 
-// ---------- Couleur de fond du chat ----------
 let bgColorDebounce = null;
 $('set-chat-bg').addEventListener('input', (e) => {
     const val = e.target.value;
@@ -1619,7 +2127,152 @@ $('btn-chat-bg-reset').addEventListener('click', async () => {
 });
 
 // ============================================================
-// APPELS AUDIO / VIDÉO (WebRTC)
+// NOTIFICATIONS WEB PUSH
+// ============================================================
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+}
+
+let swRegistrationPromise = null;
+
+async function ensureServiceWorker() {
+    if (!('serviceWorker' in navigator)) return null;
+    if (swRegistrationPromise) return swRegistrationPromise;
+    swRegistrationPromise = (async () => {
+        try {
+            const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+            await navigator.serviceWorker.ready;
+            return reg;
+        } catch (err) {
+            console.warn('Service Worker erreur:', err);
+            return null;
+        }
+    })();
+    return swRegistrationPromise;
+}
+
+async function updatePushUi() {
+    const statusEl = $('push-status');
+    const enableBtn = $('btn-enable-push');
+    const disableBtn = $('btn-disable-push');
+    if (!statusEl || !enableBtn || !disableBtn) return;
+
+    const supported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+    if (!supported) {
+        statusEl.textContent = "Les notifications push ne sont pas supportées sur ce navigateur.";
+        enableBtn.classList.add('hidden');
+        disableBtn.classList.add('hidden');
+        return;
+    }
+
+    const reg = await ensureServiceWorker();
+    let sub = null;
+    if (reg) {
+        try { sub = await reg.pushManager.getSubscription(); } catch {}
+    }
+
+    if (sub) {
+        statusEl.textContent = "Notifications activées sur cet appareil.";
+        enableBtn.classList.add('hidden');
+        disableBtn.classList.remove('hidden');
+    } else if (Notification.permission === 'denied') {
+        statusEl.textContent = "Notifications bloquées par le navigateur. Autorisez-les dans les paramètres du site.";
+        enableBtn.classList.remove('hidden');
+        disableBtn.classList.add('hidden');
+    } else {
+        statusEl.textContent = "Recevez une notification sur cet appareil même lorsque ZenoChat est fermé.";
+        enableBtn.classList.remove('hidden');
+        disableBtn.classList.add('hidden');
+    }
+}
+
+async function enablePushNotifications() {
+    try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+            showSettingsFeedback("Notifications non supportées sur ce navigateur", true);
+            return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+            showSettingsFeedback("Autorisation refusée. Autorisez les notifications dans le navigateur.", true);
+            updatePushUi();
+            return;
+        }
+
+        const reg = await ensureServiceWorker();
+        if (!reg) {
+            showSettingsFeedback("Service Worker indisponible", true);
+            return;
+        }
+
+        const keyData = await api('/push/key');
+        if (!keyData || !keyData.publicKey) {
+            showSettingsFeedback("Clé de notification indisponible", true);
+            return;
+        }
+
+        const applicationServerKey = urlBase64ToUint8Array(keyData.publicKey);
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+            sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey
+            });
+        }
+
+        await api('/push/subscribe', {
+            method: 'POST',
+            body: { subscription: sub.toJSON() }
+        });
+
+        showSettingsFeedback('Notifications activées');
+        updatePushUi();
+    } catch (err) {
+        console.error('Enable push error:', err);
+        showSettingsFeedback(err.message || "Impossible d'activer les notifications", true);
+        updatePushUi();
+    }
+}
+
+async function disablePushNotifications() {
+    try {
+        const reg = await ensureServiceWorker();
+        if (!reg) return;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+            const endpoint = sub.endpoint;
+            await sub.unsubscribe();
+            await api('/push/unsubscribe', {
+                method: 'POST',
+                body: { endpoint }
+            });
+        }
+        showSettingsFeedback('Notifications désactivées');
+        updatePushUi();
+    } catch (err) {
+        showSettingsFeedback(err.message || "Impossible de désactiver les notifications", true);
+    }
+}
+
+$('btn-enable-push').addEventListener('click', enablePushNotifications);
+$('btn-disable-push').addEventListener('click', disablePushNotifications);
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'zenochat-open-chat' && e.data.chatId) {
+            if (state.user && state.token) openChatById(e.data.chatId);
+            else state.pendingChatId = e.data.chatId;
+        }
+    });
+}
+
+// ============================================================
+// APPELS AUDIO / VIDÉO
 // ============================================================
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -1659,7 +2312,6 @@ async function pollCalls() {
             $('incoming-call-overlay').classList.add('hidden');
         }
     } catch (err) {
-        // silencieux
     } finally {
         state.callsBusy = false;
     }
@@ -1973,16 +2625,20 @@ async function boot() {
     if (state.booted) return;
     state.booted = true;
 
-    // Cacher immédiatement l'écran de connexion pour éviter le flash
     const auth = $('auth-screen');
     if (auth) auth.classList.add('hidden');
 
     const splash = showBootSplash();
 
+    consumeChatParamFromUrl();
     setupMessageClickDelegate();
+    setupImageEditorEvents();
     window.addEventListener('popstate', onPopState);
 
-    // Rafraîchissement immédiat au retour sur l'onglet / réseau
+    if ('serviceWorker' in navigator) {
+        ensureServiceWorker();
+    }
+
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && state.token && state.user) {
             if (state.activeChatUser) loadMessages(false);
@@ -2016,10 +2672,8 @@ async function boot() {
             restored = true;
         } catch (err) {
             if (err.status === 401 || err.status === 403) {
-                // Session réellement expirée
                 clearSession();
             } else {
-                // Coupure réseau : on garde la session en cache
                 restored = true;
             }
         }
