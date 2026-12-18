@@ -1,6 +1,6 @@
 // ============================================================
-// ZENOCHAT — Logique frontend complète
-// Worker v3 : vidéos par morceaux, éditeur d'image, Web Push
+// ZENOCHAT — Logique frontend complète (PWA + Push + Médias)
+// Worker v3
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -9,6 +9,7 @@ const USER_KEY = 'zenochat_user';
 const CHAT_BG_IMG_KEY = 'zenochat_chat_bg_id';
 const CHATS_CACHE_KEY = 'zenochat_chats_cache_v1';
 const MSG_CACHE_PREFIX = 'zenochat_msgs_v1_';
+const INSTALL_DISMISS_KEY = 'zenochat_install_dismissed';
 
 const MAX_AVATARS = 5;
 const MAX_BACKGROUNDS = 5;
@@ -55,7 +56,8 @@ const state = {
     callStartedAt: null,
     callMuted: false,
     icePatchTimer: null,
-    booted: false
+    booted: false,
+    deferredInstallPrompt: null
 };
 
 const msgRender = {
@@ -94,11 +96,7 @@ function $(id) { return document.getElementById(id); }
 
 function escapeHtml(s) {
     return String(s ?? '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[m]));
 }
 
@@ -438,6 +436,7 @@ function showHomeScreen() {
     applyAvatar($('my-avatar'), u);
     applyTheme(u.theme);
     applyChatBg();
+    updateInstallBannerVisibility();
 }
 
 async function enterApp() {
@@ -1168,7 +1167,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================================
-// MÉDIAS : compression / upload / envoi
+// MÉDIAS
 // ============================================================
 function fileToDataURL(file) {
     return new Promise((resolve, reject) => {
@@ -1456,7 +1455,7 @@ $('btn-voice-cancel').addEventListener('click', () => {
 });
 
 // ============================================================
-// VISIONNEUSE / ÉDITEUR D'IMAGE
+// ÉDITEUR D'IMAGE
 // ============================================================
 function setEditorTool(tool) {
     if (tool === 'reset') {
@@ -1804,7 +1803,7 @@ function setupImageEditorEvents() {
     canvas.addEventListener('pointermove', editorPointerMove);
     canvas.addEventListener('pointerup', editorPointerUp);
     canvas.addEventListener('pointercancel', editorPointerUp);
-    canvas.addEventListener('pointerleave', (e) => {
+    canvas.addEventListener('pointerleave', () => {
         if (imgEditor.drawing && imgEditor.tool !== 'crop') {
             imgEditor.lastPoint = null;
         }
@@ -1872,6 +1871,7 @@ function openSettings() {
     $('settings-screen').classList.remove('hidden');
     pushNav('settings');
     updatePushUi();
+    updateInstallUi();
 }
 
 function closeSettingsUi() {
@@ -2127,6 +2127,111 @@ $('btn-chat-bg-reset').addEventListener('click', async () => {
 });
 
 // ============================================================
+// PWA : INSTALLATION
+// ============================================================
+function isStandaloneMode() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function hideInstallBanner() {
+    $('install-banner')?.classList.add('hidden');
+}
+
+function showInstallBanner() {
+    if (isStandaloneMode()) return;
+    if (localStorage.getItem(INSTALL_DISMISS_KEY) === '1') return;
+    const b = $('install-banner');
+    if (b) b.classList.remove('hidden');
+}
+
+function updateInstallBannerVisibility() {
+    if (state.deferredInstallPrompt && !isStandaloneMode()) {
+        showInstallBanner();
+    } else if (isStandaloneMode()) {
+        hideInstallBanner();
+    }
+}
+
+function updateInstallUi() {
+    const statusEl = $('install-status');
+    const btn = $('btn-install-app');
+    if (!statusEl || !btn) return;
+
+    if (isStandaloneMode()) {
+        statusEl.textContent = "ZenoChat est installé et fonctionne comme une application.";
+        btn.classList.add('hidden');
+        return;
+    }
+
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    if (state.deferredInstallPrompt) {
+        statusEl.textContent = "Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application.";
+        btn.classList.remove('hidden');
+    } else if (isIOS) {
+        statusEl.textContent = "Sur iPhone : touchez Partager (icône en bas) puis « Sur l’écran d’accueil ».";
+        btn.classList.remove('hidden');
+    } else {
+        statusEl.textContent = "Utilisez le menu du navigateur → « Installer l’application » (ou « Ajouter à l’écran d’accueil »).";
+        btn.classList.remove('hidden');
+    }
+}
+
+async function promptInstall() {
+    if (state.deferredInstallPrompt) {
+        try {
+            state.deferredInstallPrompt.prompt();
+            const choice = await state.deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                showToast('Installation lancée...', 'success');
+            }
+            state.deferredInstallPrompt = null;
+            updateInstallUi();
+            hideInstallBanner();
+        } catch {
+            state.deferredInstallPrompt = null;
+            updateInstallUi();
+        }
+    } else {
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+        if (isIOS) {
+            showToast("Partager → « Sur l'écran d'accueil »", 'info');
+        } else {
+            showToast("Menu du navigateur → « Installer l'application »", 'info');
+        }
+    }
+}
+
+function setupInstallUi() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        updateInstallUi();
+        updateInstallBannerVisibility();
+    });
+
+    window.addEventListener('appinstalled', () => {
+        state.deferredInstallPrompt = null;
+        hideInstallBanner();
+        updateInstallUi();
+        showToast('ZenoChat installé !', 'success');
+    });
+
+    const btnBanner = $('btn-install-banner');
+    if (btnBanner) btnBanner.addEventListener('click', promptInstall);
+
+    const btnDismiss = $('btn-install-dismiss');
+    if (btnDismiss) btnDismiss.addEventListener('click', () => {
+        localStorage.setItem(INSTALL_DISMISS_KEY, '1');
+        hideInstallBanner();
+    });
+
+    const btnInstall = $('btn-install-app');
+    if (btnInstall) btnInstall.addEventListener('click', promptInstall);
+
+    updateInstallUi();
+}
+
+// ============================================================
 // NOTIFICATIONS WEB PUSH
 // ============================================================
 function urlBase64ToUint8Array(base64String) {
@@ -2259,8 +2364,35 @@ async function disablePushNotifications() {
     }
 }
 
+async function sendTestNotification() {
+    try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') {
+            showSettingsFeedback("Autorisez d'abord les notifications (bouton Activer).", true);
+            await enablePushNotifications();
+            return;
+        }
+        const reg = await ensureServiceWorker();
+        if (!reg) {
+            showSettingsFeedback("Service Worker indisponible", true);
+            return;
+        }
+        const target = reg.active || reg.waiting || reg.installing;
+        if (target) {
+            target.postMessage({
+                type: 'zenochat-test-notification',
+                title: 'ZenoChat — Test',
+                body: 'La notification fonctionne ! 🎉'
+            });
+            showSettingsFeedback('Notification de test envoyée');
+        }
+    } catch (err) {
+        showSettingsFeedback(err.message || 'Erreur test notification', true);
+    }
+}
+
 $('btn-enable-push').addEventListener('click', enablePushNotifications);
 $('btn-disable-push').addEventListener('click', disablePushNotifications);
+$('btn-test-push')?.addEventListener('click', sendTestNotification);
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
@@ -2272,7 +2404,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ============================================================
-// APPELS AUDIO / VIDÉO
+// APPELS
 // ============================================================
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -2633,6 +2765,7 @@ async function boot() {
     consumeChatParamFromUrl();
     setupMessageClickDelegate();
     setupImageEditorEvents();
+    setupInstallUi();
     window.addEventListener('popstate', onPopState);
 
     if ('serviceWorker' in navigator) {
