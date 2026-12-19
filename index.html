@@ -2,7 +2,7 @@
 <html lang="fr" data-theme="midnight">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#4f46e5">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -334,7 +334,7 @@
         </div>
     </div>
 
-    <!-- ================= PROFIL DE L'AUTRE ================= -->
+    <!-- ================= PROFIL DE L'AUTRE (STYLE WHATSAPP) ================= -->
     <div class="modal-overlay hidden" id="profile-modal">
         <div class="modal-sheet modal-profile">
             <div class="modal-sheet-header">
@@ -344,10 +344,32 @@
                 </button>
             </div>
             <div class="modal-sheet-body profile-body">
-                <div class="profile-avatar-large" id="profile-modal-avatar">?</div>
-                <h3 id="profile-modal-name">...</h3>
-                <p id="profile-modal-phone">...</p>
-                <p id="profile-modal-status" class="profile-status">...</p>
+                <div class="profile-cover" id="profile-modal-cover"></div>
+
+                <div class="profile-avatar-wrap">
+                    <div class="profile-avatar-large" id="profile-modal-avatar">?</div>
+                </div>
+
+                <div class="profile-info">
+                    <h3 id="profile-modal-name">...</h3>
+                    <p class="profile-phone" id="profile-modal-phone">...</p>
+                    <p id="profile-modal-status" class="profile-status">...</p>
+                </div>
+
+                <div class="profile-actions-row">
+                    <button class="profile-action-btn" id="btn-profile-voice" type="button">
+                        <span class="profile-action-icon"><i class="fa-solid fa-phone"></i></span>
+                        <span>Vocal</span>
+                    </button>
+                    <button class="profile-action-btn" id="btn-profile-video" type="button">
+                        <span class="profile-action-icon"><i class="fa-solid fa-video"></i></span>
+                        <span>Vidéo</span>
+                    </button>
+                    <button class="profile-action-btn" id="btn-profile-message" type="button">
+                        <span class="profile-action-icon"><i class="fa-solid fa-comment-dots"></i></span>
+                        <span>Message</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
