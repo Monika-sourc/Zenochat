@@ -1,8 +1,7 @@
 /* ============================================================
    ZENOCHAT — Feuille de style principale
    Thèmes : midnight (défaut), dark, light
-   + Visionneuse / Éditeur d'image + Notifications
-   + Fenêtre d'alerte de nouveau message (in-app)
+   + Barre de navigation basse + Menu 3 points
    + Profil & Paramètres style WhatsApp
    ============================================================ */
 
@@ -312,22 +311,27 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   5. EN-TÊTE PRINCIPAL (descendu sous la barre de statut)
+   5. EN-TÊTE PRINCIPAL (descendu + bon espacement + 3 points)
    ============================================================ */
 .app-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding: calc(26px + env(safe-area-inset-top, 0px)) 14px 15px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+    position: relative;
+    z-index: 30;
 }
 
 .header-left {
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    margin-right: auto;
 }
 
 .header-logo {
@@ -340,17 +344,20 @@ html[data-theme="light"] .auth-error {
     justify-content: center;
     color: #fff;
     font-size: 17px;
+    flex-shrink: 0;
 }
 
 .header-title {
     font-size: 18px;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .header-right {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .header-user {
@@ -362,6 +369,7 @@ html[data-theme="light"] .auth-error {
     border-radius: 22px;
     border: 1px solid var(--border);
     cursor: pointer;
+    max-width: 155px;
 }
 
 .avatar {
@@ -390,12 +398,12 @@ html[data-theme="light"] .auth-error {
     display: flex;
     flex-direction: column;
     line-height: 1.15;
+    min-width: 0;
 }
 
 .header-user-name {
     font-size: 12.5px;
     font-weight: 700;
-    max-width: 90px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -404,6 +412,9 @@ html[data-theme="light"] .auth-error {
 .header-user-phone {
     font-size: 10.5px;
     color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .btn-icon {
@@ -426,16 +437,87 @@ html[data-theme="light"] .auth-error {
     color: var(--text);
 }
 
+/* Menu 3 points */
+.top-menu-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.top-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 185px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 80;
+    animation: menuPop 0.15s ease;
+}
+
+@keyframes menuPop {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.top-menu-dropdown button {
+    width: 100%;
+    padding: 11px 12px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    transition: background 0.15s;
+}
+
+.top-menu-dropdown button:hover {
+    background: rgba(148, 163, 184, 0.14);
+}
+
+.top-menu-dropdown button.danger {
+    color: var(--danger);
+}
+
 /* ============================================================
-   6. ACCUEIL — LISTE DES DISCUSSIONS
+   6. ACCUEIL — CONTENU + ONGLETS + BARRE BASSE
    ============================================================ */
 #home-screen {
     flex: 1;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 0;
 }
 
+.home-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    position: relative;
+}
+
+.tab-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* Discussions */
 .new-chat-bar {
     padding: 14px 14px 12px;
     display: flex;
@@ -488,6 +570,7 @@ html[data-theme="light"] .auth-error {
     flex: 1;
     overflow-y: auto;
     padding: 10px 10px 16px;
+    min-height: 0;
 }
 
 .empty-state {
@@ -613,6 +696,93 @@ html[data-theme="light"] .auth-error {
     flex-shrink: 0;
 }
 
+/* Onglet Profil (résumé) */
+#tab-profile {
+    overflow-y: auto;
+    padding: 20px 16px 24px;
+}
+
+.tab-profile-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 26px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.tab-profile-avatar {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 32px;
+    font-weight: 700;
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    margin-bottom: 6px;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.3);
+}
+
+.tab-profile-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.tab-profile-card p {
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+/* Barre de navigation basse (4 boutons) */
+.bottom-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: var(--header-bg);
+    border-top: 1px solid var(--border);
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+    z-index: 25;
+}
+
+.bottom-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 12px;
+    transition: color 0.15s, background 0.15s;
+}
+
+.bottom-nav-btn i {
+    font-size: 18px;
+}
+
+.bottom-nav-btn.active {
+    color: var(--primary-light);
+}
+
+.bottom-nav-btn:hover {
+    background: rgba(148, 163, 184, 0.08);
+}
+
 /* ============================================================
    7. ÉCRAN DISCUSSION (en-tête descendu)
    ============================================================ */
@@ -622,7 +792,7 @@ html[data-theme="light"] .auth-error {
     background: var(--bg-deep);
     display: flex;
     flex-direction: column;
-    z-index: 20;
+    z-index: 40;
 }
 
 .chat-header {
@@ -884,7 +1054,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    z-index: 40;
+    z-index: 50;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     min-width: 170px;
 }
@@ -992,7 +1162,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: calc(16px + env(safe-area-inset-top, 0px) * 0.2) 16px 15px;
+    padding: 16px 16px 15px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
@@ -1283,7 +1453,6 @@ html[data-theme="light"] .auth-error {
     z-index: 5;
     border-bottom: none;
     background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent);
-    padding-top: calc(16px + env(safe-area-inset-top, 0px) * 0.2);
 }
 
 .modal-profile .modal-sheet-header h2 {
@@ -1874,13 +2043,15 @@ html[data-theme="light"] .auth-error {
    ============================================================ */
 .chats-list::-webkit-scrollbar,
 .messages-area::-webkit-scrollbar,
-.modal-sheet-body::-webkit-scrollbar {
+.modal-sheet-body::-webkit-scrollbar,
+#tab-profile::-webkit-scrollbar {
     width: 5px;
 }
 
 .chats-list::-webkit-scrollbar-thumb,
 .messages-area::-webkit-scrollbar-thumb,
-.modal-sheet-body::-webkit-scrollbar-thumb {
+.modal-sheet-body::-webkit-scrollbar-thumb,
+#tab-profile::-webkit-scrollbar-thumb {
     background: rgba(148, 163, 184, 0.3);
     border-radius: 3px;
 }
@@ -1921,8 +2092,8 @@ html[data-theme="light"] .auth-error {
         display: none;
     }
 
-    .header-user-name {
-        max-width: 72px;
+    .header-user {
+        max-width: 125px;
     }
 
     .msg-audio-player {
@@ -1988,5 +2159,13 @@ html[data-theme="light"] .auth-error {
         width: 50px;
         height: 50px;
         font-size: 18px;
+    }
+
+    .bottom-nav-btn {
+        font-size: 11px;
+    }
+
+    .bottom-nav-btn i {
+        font-size: 17px;
     }
 }
