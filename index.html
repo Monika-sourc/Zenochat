@@ -191,30 +191,32 @@
                 </div>
             </div>
 
-            <!-- Onglet Profil (Dédié, professionnel) -->
+            <!-- Onglet Profil (Dédié, sans boutons vers paramètres) -->
             <div id="tab-profile" class="tab-panel hidden">
                 <div class="profile-page">
 
                     <!-- Carte principale -->
                     <div class="profile-main-card">
-                        <div class="profile-page-cover" id="tab-profile-cover"></div>
+                        <div class="profile-page-cover-wrap">
+                            <div class="profile-page-cover" id="tab-profile-cover"></div>
+                            <button class="profile-cover-edit-btn" id="btn-tab-change-cover" type="button" title="Modifier la photo de couverture">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
+
                         <div class="profile-page-avatar-wrap">
                             <div class="profile-page-avatar" id="tab-my-avatar">?</div>
+                            <button class="profile-avatar-edit-btn" id="btn-tab-change-avatar" type="button" title="Modifier la photo de profil">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
                         </div>
+
                         <div class="profile-page-names">
                             <h2 id="tab-my-name">...</h2>
                             <p id="tab-my-phone">...</p>
                             <span class="profile-page-badge">
                                 <i class="fa-solid fa-shield-halved"></i> Compte sécurisé
                             </span>
-                        </div>
-                        <div class="profile-main-actions">
-                            <button class="profile-main-btn primary" id="btn-tab-open-settings" type="button">
-                                <i class="fa-solid fa-pen"></i> Modifier le profil
-                            </button>
-                            <button class="profile-main-btn secondary" id="btn-tab-settings" type="button">
-                                <i class="fa-solid fa-gear"></i> Paramètres
-                            </button>
                         </div>
                     </div>
 
@@ -245,60 +247,55 @@
                                 <strong>Disponible sur ZenoChat</strong>
                             </div>
                         </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-id-badge"></i></div>
+                            <div class="profile-info-text">
+                                <span>Type de compte</span>
+                                <strong>Compte personnel privé</strong>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Médias et personnalisation -->
+                    <!-- Sécurité & confidentialité -->
                     <div class="profile-section">
-                        <h4>Personnalisation</h4>
+                        <h4>Sécurité & confidentialité</h4>
 
-                        <div class="profile-media-row" id="tab-profile-open-avatars">
-                            <div class="profile-info-icon"><i class="fa-solid fa-camera"></i></div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-lock"></i></div>
                             <div class="profile-info-text">
-                                <span>Photos de profil</span>
-                                <strong id="tab-profile-avatars-count">0 / 5 photo(s)</strong>
+                                <span>Authentification</span>
+                                <strong>Protégée par mot de passe</strong>
                             </div>
-                            <i class="fa-solid fa-chevron-right profile-chevron"></i>
                         </div>
 
-                        <div class="profile-media-row" id="tab-profile-open-bgs">
-                            <div class="profile-info-icon"><i class="fa-solid fa-image"></i></div>
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-user-shield"></i></div>
                             <div class="profile-info-text">
-                                <span>Fonds d'écran du chat</span>
-                                <strong id="tab-profile-bgs-count">0 / 5 fond(s)</strong>
+                                <span>Visibilité</span>
+                                <strong>Visible uniquement par numéro</strong>
                             </div>
-                            <i class="fa-solid fa-chevron-right profile-chevron"></i>
-                        </div>
-
-                        <div class="profile-media-row" id="tab-profile-open-theme">
-                            <div class="profile-info-icon"><i class="fa-solid fa-palette"></i></div>
-                            <div class="profile-info-text">
-                                <span>Thème de l'interface</span>
-                                <strong id="tab-profile-theme-label">Bleu nuit</strong>
-                            </div>
-                            <i class="fa-solid fa-chevron-right profile-chevron"></i>
                         </div>
                     </div>
 
-                    <!-- Notifications & application -->
+                    <!-- Application & notifications (sans flèche/bouton) -->
                     <div class="profile-section">
                         <h4>Application & notifications</h4>
 
-                        <div class="profile-media-row" id="tab-profile-open-notif">
+                        <div class="profile-info-row">
                             <div class="profile-info-icon"><i class="fa-solid fa-bell"></i></div>
                             <div class="profile-info-text">
                                 <span>Notifications</span>
-                                <strong id="tab-profile-notif-status">Actives</strong>
+                                <strong id="tab-profile-notif-status">Activées</strong>
                             </div>
-                            <i class="fa-solid fa-chevron-right profile-chevron"></i>
                         </div>
 
-                        <div class="profile-media-row" id="tab-profile-open-install">
+                        <div class="profile-info-row">
                             <div class="profile-info-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
                             <div class="profile-info-text">
                                 <span>Application mobile</span>
-                                <strong id="tab-profile-app-status">ZenoChat installé</strong>
+                                <strong id="tab-profile-app-status">Application native Android</strong>
                             </div>
-                            <i class="fa-solid fa-chevron-right profile-chevron"></i>
                         </div>
                     </div>
 
