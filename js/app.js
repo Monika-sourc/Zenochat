@@ -194,6 +194,17 @@ function applyAvatar(el, user) {
     }
 }
 
+function applyProfileCover(el, user) {
+    if (!el || !user) return;
+    const id = user.avatarMediaId || user.avatar_media_id || null;
+    if (id) {
+        el.style.background = `#1e293b url("${mediaUrl(id)}") center/cover no-repeat`;
+    } else {
+        const c = user.avatarColor || user.avatar_color || '#4f46e5';
+        el.style.background = `linear-gradient(135deg, ${c}, #10b981)`;
+    }
+}
+
 // ============================================================
 // ALERTE NOUVEAU MESSAGE (DANS L'APP)
 // ============================================================
@@ -1984,15 +1995,18 @@ function setupImageEditorEvents() {
 }
 
 // ============================================================
-// PROFIL DE L'AUTRE
+// PROFIL DE L'AUTRE (STYLE WHATSAPP)
 // ============================================================
 function openProfileUi() {
     const u = state.activeChatUser;
     if (!u) return;
     applyAvatar($('profile-modal-avatar'), u);
+    applyProfileCover($('profile-modal-cover'), u);
     $('profile-modal-name').textContent = u.name || u.phone;
     $('profile-modal-phone').textContent = u.phone;
-    $('profile-modal-status').textContent = isOnline(u.lastSeen) ? 'En ligne' : (u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : 'Hors ligne');
+    $('profile-modal-status').textContent = isOnline(u.lastSeen)
+        ? 'En ligne'
+        : (u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : 'Hors ligne');
     $('profile-modal').classList.remove('hidden');
     pushNav('profile');
 }
@@ -2013,6 +2027,25 @@ $('chat-header-clickable').addEventListener('click', openProfileUi);
 $('btn-close-profile').addEventListener('click', requestCloseProfile);
 $('profile-modal').addEventListener('click', (e) => {
     if (e.target === $('profile-modal')) requestCloseProfile();
+});
+
+$('btn-profile-voice')?.addEventListener('click', () => {
+    if (!state.activeChatUser) return;
+    closeProfileUi();
+    startOutgoingCall('audio');
+});
+
+$('btn-profile-video')?.addEventListener('click', () => {
+    if (!state.activeChatUser) return;
+    closeProfileUi();
+    startOutgoingCall('video');
+});
+
+$('btn-profile-message')?.addEventListener('click', () => {
+    closeProfileUi();
+    if ($('chat-screen').classList.contains('hidden')) {
+        if (state.activeChatUser) openChat(state.activeChatUser);
+    }
 });
 
 // ============================================================
