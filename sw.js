@@ -1,9 +1,9 @@
 // ============================================================
 // ZENOCHAT — Service Worker (PWA + Web Push + Alerte in-app)
-// Version 4
+// Version 5
 // ============================================================
 
-const SW_VERSION = 'zenochat-sw-v4';
+const SW_VERSION = 'zenochat-sw-v5';
 
 self.addEventListener('install', () => {
     self.skipWaiting();
@@ -60,6 +60,12 @@ self.addEventListener('push', (event) => {
     const body = payload.body || 'Nouveau message';
     const chatId = payload.chatId || '';
     const senderName = payload.senderName || '';
+    const messageId = payload.messageId || '';
+    const ts = payload.timestamp || Date.now();
+
+    const targetUrl = chatId
+        ? `./?chat=${encodeURIComponent(chatId)}`
+        : (payload.url || './');
 
     const options = {
         body,
@@ -70,6 +76,9 @@ self.addEventListener('push', (event) => {
         vibrate: [200, 100, 200],
         silent: false,
         requireInteraction: false,
+        dir: 'ltr',
+        lang: 'fr',
+        timestamp: ts,
         actions: [
             { action: 'reply', title: 'Répondre' },
             { action: 'mark_read', title: 'Marquer comme lu' }
@@ -77,7 +86,8 @@ self.addEventListener('push', (event) => {
         data: {
             chatId,
             senderName,
-            url: chatId ? `./?chat=${encodeURIComponent(chatId)}` : './'
+            messageId,
+            url: targetUrl
         }
     };
 
@@ -98,7 +108,8 @@ self.addEventListener('push', (event) => {
                         title,
                         body,
                         chatId,
-                        senderName
+                        senderName,
+                        messageId
                     });
                 }
             }
@@ -130,8 +141,18 @@ self.addEventListener('notificationclick', (event) => {
                 if ('postMessage' in client) {
                     if (action === 'mark_read' && chatId) {
                         client.postMessage({ type: 'zenochat-mark-read', chatId });
+                    } else if (action === 'reply' && chatId) {
+                        client.postMessage({
+                            type: 'zenochat-open-chat',
+                            chatId,
+                            focusReply: true
+                        });
                     } else if (chatId) {
-                        client.postMessage({ type: 'zenochat-open-chat', chatId });
+                        client.postMessage({
+                            type: 'zenochat-open-chat',
+                            chatId,
+                            focusReply: false
+                        });
                     } else {
                         client.postMessage({ type: 'zenochat-open-app' });
                     }
@@ -159,8 +180,13 @@ self.addEventListener('message', (event) => {
             body: data.body || 'Ceci est une notification de test.',
             icon: iconUrl,
             badge: iconUrl,
-            vibrate: [200, 100, 200],
+            tag: 'zc-test',
             renotify: true,
+            vibrate: [200, 100, 200],
+            silent: false,
+            dir: 'ltr',
+            lang: 'fr',
+            timestamp: Date.now(),
             actions: [
                 { action: 'reply', title: 'Répondre' },
                 { action: 'mark_read', title: 'Marquer comme lu' }
