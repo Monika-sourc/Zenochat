@@ -228,19 +228,20 @@ function updateProfileTabUi() {
     applyAvatar($('tab-my-avatar'), u);
     applyProfileCover($('tab-profile-cover'), u);
 
-    let notifStatus = 'Activées';
+    let notifStatus = 'Notifications activées';
     if (window.AndroidBridge) {
-        notifStatus = 'Natives activées';
+        notifStatus = 'Notifications activées';
     } else if ('Notification' in window) {
-        if (Notification.permission === 'granted') notifStatus = 'Activées';
-        else if (Notification.permission === 'denied') notifStatus = 'Bloquées';
-        else notifStatus = 'À activer';
+        if (Notification.permission === 'granted') notifStatus = 'Notifications activées';
+        else if (Notification.permission === 'denied') notifStatus = 'Notifications bloquées';
+        else notifStatus = 'Notifications désactivées';
     }
     if ($('tab-profile-notif-status')) $('tab-profile-notif-status').textContent = notifStatus;
 
-    let appStatus = 'Navigateur web';
-    if (isNativeAndroidApp()) appStatus = 'Application native Android';
-    else if (isStandaloneMode()) appStatus = 'Installée (PWA)';
+    let appStatus = 'Application mobile';
+    if (isNativeAndroidApp()) appStatus = 'Application mobile';
+    else if (isStandaloneMode()) appStatus = 'Application mobile';
+    else appStatus = 'Application mobile';
     if ($('tab-profile-app-status')) $('tab-profile-app-status').textContent = appStatus;
 }
 
