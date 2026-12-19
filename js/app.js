@@ -46,6 +46,7 @@ const state = {
     voiceTargetId: null,
     uploadingMedia: false,
     pendingChatId: null,
+    pendingChatFocusReply: false,
     incomingCall: null,
     call: null,
     pc: null,
@@ -587,14 +588,17 @@ async function processPendingChat() {
     if (!state.pendingChatId) return;
     if (!state.user || !state.token) return;
     const cid = state.pendingChatId;
+    const focusReply = !!state.pendingChatFocusReply;
     state.pendingChatId = null;
-    await openChatById(cid);
+    state.pendingChatFocusReply = false;
+    await openChatById(cid, { focusReply });
 }
 
-async function openChatById(userId) {
+async function openChatById(userId, opts = {}) {
     if (!userId) return;
     if (!state.user || !state.token) {
         state.pendingChatId = userId;
+        state.pendingChatFocusReply = !!opts.focusReply;
         return;
     }
     if (state.call) return;
@@ -602,7 +606,7 @@ async function openChatById(userId) {
         const data = await api(`/user?id=${encodeURIComponent(userId)}`);
         if (data && data.user) {
             if (data.user.id === state.user.id) return;
-            openChat(data.user);
+            openChat(data.user, opts);
         }
     } catch (err) {
         showToast(err.message || 'Discussion introuvable', 'error');
@@ -824,7 +828,7 @@ async function lookupAndOpen() {
 // ============================================================
 // ÉCRAN DISCUSSION
 // ============================================================
-function openChat(otherUser) {
+function openChat(otherUser, opts = {}) {
     if (!otherUser) return;
     if (state.call) return;
 
@@ -860,6 +864,16 @@ function openChat(otherUser) {
 
     renderMessages(true, true);
     loadMessages(false);
+
+    if (opts && opts.focusReply) {
+        setTimeout(() => {
+            const input = $('message-input');
+            if (input) {
+                input.focus();
+                input.scrollIntoView({ block: 'nearest' });
+            }
+        }, 250);
+    }
 }
 
 function updateChatStatus(u) {
@@ -2551,9 +2565,34 @@ $('btn-test-push')?.addEventListener('click', sendTestNotification);
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
         const d = e.data || {};
+
         if (d.type === 'zenochat-open-chat' && d.chatId) {
-            if (state.user && state.token) openChatById(d.chatId);
-            else state.pendingChatId = d.chatId;
+            const opts = { focusReply: !!d.focusReply };
+            if (state.user && state.token) openChatById(d.chatId, opts);
+            else {
+                state.pendingChatId = d.chatId;
+                state.pendingChatFocusReply = opts.focusReply;
+            }
+        } else if (d.type === 'zenochat-open-app') {
+            if (state.user && state.token) {
+                closeChatUi();
+            }
+        } else if (d.type === 'zenochat-inapp-alert') {
+            if (document.visibilityState === 'visible' && !state.call && !state.incomingCall) {
+                const chat = state.chats.find((c) => c.user && c.user.id === d.chatId);
+                const preview = d.body || 'Nouveau message';
+                if (chat) {
+                    showInAppAlert(chat, preview);
+                } else if (d.chatId) {
+                    showInAppAlert({
+                        user: {
+                            id: d.chatId,
+                            name: d.senderName || d.title || 'Nouveau message',
+                            phone: ''
+                        }
+                    }, preview);
+                }
+            }
         } else if (d.type === 'zenochat-mark-read' && d.chatId) {
             if (state.user && state.token) {
                 if (state.activeChatUser && state.activeChatUser.id === d.chatId) {
