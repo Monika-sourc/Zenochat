@@ -191,11 +191,10 @@
                 </div>
             </div>
 
-            <!-- Onglet Profil (Dédié, sans boutons vers paramètres) -->
+            <!-- Onglet Profil (lecture seule + caméras cover/avatar) -->
             <div id="tab-profile" class="tab-panel hidden">
                 <div class="profile-page">
 
-                    <!-- Carte principale -->
                     <div class="profile-main-card">
                         <div class="profile-page-cover-wrap">
                             <div class="profile-page-cover" id="tab-profile-cover"></div>
@@ -220,7 +219,6 @@
                         </div>
                     </div>
 
-                    <!-- Informations -->
                     <div class="profile-section">
                         <h4>Informations du compte</h4>
 
@@ -241,14 +239,6 @@
                         </div>
 
                         <div class="profile-info-row">
-                            <div class="profile-info-icon"><i class="fa-solid fa-comment-dots"></i></div>
-                            <div class="profile-info-text">
-                                <span>Statut</span>
-                                <strong>Disponible sur ZenoChat</strong>
-                            </div>
-                        </div>
-
-                        <div class="profile-info-row">
                             <div class="profile-info-icon"><i class="fa-solid fa-id-badge"></i></div>
                             <div class="profile-info-text">
                                 <span>Type de compte</span>
@@ -257,7 +247,82 @@
                         </div>
                     </div>
 
-                    <!-- Sécurité & confidentialité -->
+                    <div class="profile-section">
+                        <h4>À propos de moi</h4>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-quote-left"></i></div>
+                            <div class="profile-info-text">
+                                <span>Bio</span>
+                                <strong id="tab-profile-bio">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-location-dot"></i></div>
+                            <div class="profile-info-text">
+                                <span>Localisation</span>
+                                <strong id="tab-profile-location">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-globe"></i></div>
+                            <div class="profile-info-text">
+                                <span>Pays</span>
+                                <strong id="tab-profile-country">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-cake-candles"></i></div>
+                            <div class="profile-info-text">
+                                <span>Âge</span>
+                                <strong id="tab-profile-age">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-venus-mars"></i></div>
+                            <div class="profile-info-text">
+                                <span>Genre</span>
+                                <strong id="tab-profile-gender">Non précisé</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-briefcase"></i></div>
+                            <div class="profile-info-text">
+                                <span>Profession</span>
+                                <strong id="tab-profile-profession">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-envelope"></i></div>
+                            <div class="profile-info-text">
+                                <span>Email</span>
+                                <strong id="tab-profile-email">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-calendar-days"></i></div>
+                            <div class="profile-info-text">
+                                <span>Disponibilité</span>
+                                <strong id="tab-profile-availability">Non renseigné</strong>
+                            </div>
+                        </div>
+
+                        <div class="profile-info-row">
+                            <div class="profile-info-icon"><i class="fa-solid fa-link"></i></div>
+                            <div class="profile-info-text">
+                                <span>Site web</span>
+                                <strong id="tab-profile-website">Non renseigné</strong>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="profile-section">
                         <h4>Sécurité & confidentialité</h4>
 
@@ -278,7 +343,6 @@
                         </div>
                     </div>
 
-                    <!-- Application & notifications (sans flèche/bouton) -->
                     <div class="profile-section">
                         <h4>Application & notifications</h4>
 
@@ -286,7 +350,7 @@
                             <div class="profile-info-icon"><i class="fa-solid fa-bell"></i></div>
                             <div class="profile-info-text">
                                 <span>Notifications</span>
-                                <strong id="tab-profile-notif-status">Activées</strong>
+                                <strong id="tab-profile-notif-status">Notifications activées</strong>
                             </div>
                         </div>
 
@@ -294,12 +358,11 @@
                             <div class="profile-info-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
                             <div class="profile-info-text">
                                 <span>Application mobile</span>
-                                <strong id="tab-profile-app-status">Application native Android</strong>
+                                <strong id="tab-profile-app-status">Application mobile</strong>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Déconnexion -->
                     <button class="profile-logout-btn" id="btn-tab-logout" type="button">
                         <i class="fa-solid fa-right-from-bracket"></i> Se déconnecter
                     </button>
@@ -309,24 +372,26 @@
 
         </div>
 
-        <!-- Barre de navigation en bas -->
+        <!-- Barre de navigation basse — UNE SEULE CARTE -->
         <nav class="bottom-nav" id="bottom-nav">
-            <button class="bottom-nav-btn active" data-tab="discussions" type="button">
-                <i class="fa-solid fa-comment"></i>
-                <span>Discussions</span>
-            </button>
-            <button class="bottom-nav-btn" data-tab="groups" type="button">
-                <i class="fa-solid fa-users"></i>
-                <span>Groupe</span>
-            </button>
-            <button class="bottom-nav-btn" data-tab="status" type="button">
-                <i class="fa-solid fa-circle-notch"></i>
-                <span>Statut</span>
-            </button>
-            <button class="bottom-nav-btn" data-tab="profile" type="button">
-                <i class="fa-solid fa-user"></i>
-                <span>Profil</span>
-            </button>
+            <div class="bottom-nav-card">
+                <button class="bottom-nav-btn active" data-tab="discussions" type="button">
+                    <i class="fa-solid fa-comment"></i>
+                    <span>Discussions</span>
+                </button>
+                <button class="bottom-nav-btn" data-tab="groups" type="button">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Groupe</span>
+                </button>
+                <button class="bottom-nav-btn" data-tab="status" type="button">
+                    <i class="fa-solid fa-circle-notch"></i>
+                    <span>Statut</span>
+                </button>
+                <button class="bottom-nav-btn" data-tab="profile" type="button">
+                    <i class="fa-solid fa-user"></i>
+                    <span>Profil</span>
+                </button>
+            </div>
         </nav>
     </section>
 
@@ -405,7 +470,7 @@
         </div>
     </section>
 
-    <!-- ================= PARAMÈTRES ================= -->
+    <!-- ================= PARAMÈTRES (cartes + crayons ✏️) ================= -->
     <div class="modal-overlay hidden" id="settings-screen">
         <div class="modal-sheet">
             <div class="modal-sheet-header">
@@ -416,57 +481,255 @@
             </div>
 
             <div class="modal-sheet-body">
+
                 <div id="settings-feedback" class="settings-feedback hidden"></div>
 
-                <div class="settings-block">
-                    <h3>Application mobile</h3>
-                    <p class="settings-help" id="install-status">
-                        Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application et recevoir les notifications.
-                    </p>
-                    <button class="btn-primary-full" id="btn-install-app" type="button">
-                        <i class="fa-solid fa-mobile-screen-button"></i> Installer l'application
-                    </button>
-                </div>
+                <!-- CARTE 1 : MON PROFIL -->
+                <div class="settings-card">
+                    <h3 class="settings-card-title"><i class="fa-solid fa-user"></i> Mon profil</h3>
 
-                <div class="settings-block">
-                    <h3>Informations du profil</h3>
-                    <div class="field">
-                        <label for="set-firstname">Prénom</label>
-                        <input type="text" id="set-firstname" placeholder="Jean">
+                    <div class="set-field" data-field="firstName">
+                        <div class="set-icon"><i class="fa-solid fa-user"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Prénom</span>
+                            <strong class="set-value" id="set-value-firstName">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-firstName">
+                                <input type="text" id="set-input-firstName" placeholder="Jean">
+                                <button class="set-save" data-save-for="firstName" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="firstName" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="firstName" type="button"><i class="fa-solid fa-pen"></i></button>
                     </div>
-                    <div class="field">
-                        <label for="set-lastname">Nom</label>
-                        <input type="text" id="set-lastname" placeholder="Dupont">
+
+                    <div class="set-field" data-field="lastName">
+                        <div class="set-icon"><i class="fa-solid fa-user"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Nom</span>
+                            <strong class="set-value" id="set-value-lastName">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-lastName">
+                                <input type="text" id="set-input-lastName" placeholder="Dupont">
+                                <button class="set-save" data-save-for="lastName" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="lastName" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="lastName" type="button"><i class="fa-solid fa-pen"></i></button>
                     </div>
-                    <div class="field">
-                        <label for="set-phone">Numéro de téléphone</label>
-                        <input type="tel" id="set-phone" placeholder="+33 6 12 34 56 78">
+
+                    <div class="set-field" data-field="phone">
+                        <div class="set-icon"><i class="fa-solid fa-phone"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Numéro de téléphone</span>
+                            <strong class="set-value" id="set-value-phone">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-phone">
+                                <input type="tel" id="set-input-phone" placeholder="+33 6 12 34 56 78">
+                                <button class="set-save" data-save-for="phone" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="phone" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="phone" type="button"><i class="fa-solid fa-pen"></i></button>
                     </div>
-                    <button class="btn-primary-full" id="btn-save-profile" type="button">
-                        <i class="fa-solid fa-check"></i> Enregistrer les modifications
-                    </button>
+
+                    <div class="set-field" data-field="bio">
+                        <div class="set-icon"><i class="fa-solid fa-quote-left"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Bio</span>
+                            <strong class="set-value" id="set-value-bio">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-bio">
+                                <input type="text" id="set-input-bio" placeholder="Quelques mots sur vous...">
+                                <button class="set-save" data-save-for="bio" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="bio" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="bio" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="location">
+                        <div class="set-icon"><i class="fa-solid fa-location-dot"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Localisation</span>
+                            <strong class="set-value" id="set-value-location">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-location">
+                                <input type="text" id="set-input-location" placeholder="Ville, quartier...">
+                                <button class="set-save" data-save-for="location" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="location" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="location" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="country">
+                        <div class="set-icon"><i class="fa-solid fa-globe"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Pays</span>
+                            <strong class="set-value" id="set-value-country">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-country">
+                                <input type="text" id="set-input-country" placeholder="Ex. Bénin, France...">
+                                <button class="set-save" data-save-for="country" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="country" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="country" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="age">
+                        <div class="set-icon"><i class="fa-solid fa-cake-candles"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Âge</span>
+                            <strong class="set-value" id="set-value-age">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-age">
+                                <input type="number" id="set-input-age" placeholder="Ex. 25" min="10" max="110">
+                                <button class="set-save" data-save-for="age" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="age" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="age" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="gender">
+                        <div class="set-icon"><i class="fa-solid fa-venus-mars"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Genre</span>
+                            <strong class="set-value" id="set-value-gender">Non précisé</strong>
+                            <div class="set-editor hidden" id="set-editor-gender">
+                                <select id="set-input-gender">
+                                    <option value="">Non précisé</option>
+                                    <option value="Homme">Homme</option>
+                                    <option value="Femme">Femme</option>
+                                    <option value="Autre">Autre</option>
+                                </select>
+                                <button class="set-save" data-save-for="gender" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="gender" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="gender" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="profession">
+                        <div class="set-icon"><i class="fa-solid fa-briefcase"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Profession</span>
+                            <strong class="set-value" id="set-value-profession">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-profession">
+                                <input type="text" id="set-input-profession" placeholder="Ex. Développeur, Étudiant...">
+                                <button class="set-save" data-save-for="profession" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="profession" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="profession" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="email">
+                        <div class="set-icon"><i class="fa-solid fa-envelope"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Email</span>
+                            <strong class="set-value" id="set-value-email">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-email">
+                                <input type="email" id="set-input-email" placeholder="nom@example.com">
+                                <button class="set-save" data-save-for="email" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="email" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="email" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="availability">
+                        <div class="set-icon"><i class="fa-solid fa-calendar-days"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Disponibilité</span>
+                            <strong class="set-value" id="set-value-availability">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-availability">
+                                <input type="text" id="set-input-availability" placeholder="Ex. Lun-Ven 9h-18h">
+                                <button class="set-save" data-save-for="availability" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="availability" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="availability" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="website">
+                        <div class="set-icon"><i class="fa-solid fa-link"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Site web</span>
+                            <strong class="set-value" id="set-value-website">Non renseigné</strong>
+                            <div class="set-editor hidden" id="set-editor-website">
+                                <input type="url" id="set-input-website" placeholder="https://...">
+                                <button class="set-save" data-save-for="website" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="website" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="website" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
                 </div>
 
-                <div class="settings-block">
-                    <h3>Photos de profil <small>(max. 5)</small></h3>
-                    <div class="media-grid" id="avatars-list"></div>
-                    <input type="file" id="input-avatar-file" accept="image/*" class="hidden">
-                    <button class="btn-secondary-full" id="btn-add-avatar" type="button">
-                        <i class="fa-solid fa-plus"></i> Ajouter une photo de profil
-                    </button>
+                <!-- CARTE 2 : APPARENCE -->
+                <div class="settings-card">
+                    <h3 class="settings-card-title"><i class="fa-solid fa-palette"></i> Apparence</h3>
+
+                    <div class="set-field" data-field="theme">
+                        <div class="set-icon"><i class="fa-solid fa-palette"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Thème de l'interface</span>
+                            <strong class="set-value" id="set-value-theme">Bleu nuit</strong>
+                            <div class="set-editor hidden" id="set-editor-theme">
+                                <div class="theme-options">
+                                    <button class="theme-option" data-theme-value="midnight" type="button">
+                                        <span class="theme-preview theme-preview-midnight"></span> Bleu nuit
+                                    </button>
+                                    <button class="theme-option" data-theme-value="dark" type="button">
+                                        <span class="theme-preview theme-preview-dark"></span> Noir
+                                    </button>
+                                    <button class="theme-option" data-theme-value="light" type="button">
+                                        <span class="theme-preview theme-preview-light"></span> Clair
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="theme" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
+
+                    <div class="set-field" data-field="chatBg">
+                        <div class="set-icon"><i class="fa-solid fa-brush"></i></div>
+                        <div class="set-main">
+                            <span class="set-label">Couleur d'arrière-plan de la discussion</span>
+                            <strong class="set-value" id="set-value-chatBg">Par défaut</strong>
+                            <div class="set-editor hidden" id="set-editor-chatBg">
+                                <input type="color" id="set-input-chatBg" value="#070b14">
+                                <button class="set-save" data-save-for="chatBg" type="button"><i class="fa-solid fa-check"></i></button>
+                                <button class="set-cancel" data-cancel-for="chatBg" type="button"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        <button class="set-pen" data-pen-for="chatBg" type="button"><i class="fa-solid fa-pen"></i></button>
+                    </div>
                 </div>
 
-                <div class="settings-block">
-                    <h3>Fonds d'écran du chat <small>(max. 5)</small></h3>
-                    <div class="media-grid" id="backgrounds-list"></div>
-                    <input type="file" id="input-bg-file" accept="image/*" class="hidden">
-                    <button class="btn-secondary-full" id="btn-add-bg" type="button">
-                        <i class="fa-solid fa-plus"></i> Ajouter un fond d'écran
-                    </button>
+                <!-- CARTE 3 : MÉDIAS -->
+                <div class="settings-card">
+                    <h3 class="settings-card-title"><i class="fa-solid fa-images"></i> Médias</h3>
+
+                    <div class="set-media-block">
+                        <span class="set-media-title">Photos de profil <small>(max. 5)</small></span>
+                        <div class="media-grid" id="avatars-list"></div>
+                        <input type="file" id="input-avatar-file" accept="image/*" class="hidden">
+                        <button class="btn-secondary-full" id="btn-add-avatar" type="button">
+                            <i class="fa-solid fa-plus"></i> Ajouter une photo de profil
+                        </button>
+                    </div>
+
+                    <div class="set-media-block">
+                        <span class="set-media-title">Fonds d'écran du chat <small>(max. 5)</small></span>
+                        <div class="media-grid" id="backgrounds-list"></div>
+                        <input type="file" id="input-bg-file" accept="image/*" class="hidden">
+                        <button class="btn-secondary-full" id="btn-add-bg" type="button">
+                            <i class="fa-solid fa-plus"></i> Ajouter un fond d'écran
+                        </button>
+                    </div>
                 </div>
 
-                <div class="settings-block">
-                    <h3>Notifications</h3>
+                <!-- CARTE 4 : NOTIFICATIONS & APPLICATION -->
+                <div class="settings-card">
+                    <h3 class="settings-card-title"><i class="fa-solid fa-bell"></i> Notifications & application</h3>
+
                     <p class="settings-help" id="push-status">
                         Recevez une notification sur cet appareil même lorsque ZenoChat est fermé.
                     </p>
@@ -479,35 +742,20 @@
                     <button class="btn-secondary-full" id="btn-test-push" type="button">
                         <i class="fa-solid fa-vial"></i> Envoyer une notification de test
                     </button>
+
+                    <p class="settings-help" id="install-status" style="margin-top:14px;">
+                        Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application.
+                    </p>
+                    <button class="btn-secondary-full" id="btn-install-app" type="button">
+                        <i class="fa-solid fa-mobile-screen-button"></i> Installer l'application
+                    </button>
                 </div>
 
-                <div class="settings-block">
-                    <h3>Thème de l'interface</h3>
-                    <div class="theme-options">
-                        <button class="theme-option" data-theme="midnight" type="button">
-                            <span class="theme-preview theme-preview-midnight"></span> Bleu nuit
-                        </button>
-                        <button class="theme-option" data-theme="dark" type="button">
-                            <span class="theme-preview theme-preview-dark"></span> Noir
-                        </button>
-                        <button class="theme-option" data-theme="light" type="button">
-                            <span class="theme-preview theme-preview-light"></span> Clair
-                        </button>
-                    </div>
-                </div>
-
-                <div class="settings-block">
-                    <h3>Couleur d'arrière-plan de la discussion</h3>
-                    <div class="bg-color-row">
-                        <input type="color" id="set-chat-bg" value="#070b14">
-                        <button class="btn-secondary-full" id="btn-chat-bg-reset" type="button">Par défaut</button>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
 
-    <!-- ================= PROFIL DE L'AUTRE (STYLE WHATSAPP) ================= -->
+    <!-- ================= PROFIL DE L'AUTRE (LECTURE SEULE — sécurité) ================= -->
     <div class="modal-overlay hidden" id="profile-modal">
         <div class="modal-sheet modal-profile">
             <div class="modal-sheet-header">
@@ -527,6 +775,10 @@
                     <h3 id="profile-modal-name">...</h3>
                     <p class="profile-phone" id="profile-modal-phone">...</p>
                     <p id="profile-modal-status" class="profile-status">...</p>
+                </div>
+
+                <div class="profile-public-fields" id="profile-modal-fields">
+                    <!-- Les champs publics du destinataire seront injectés ici -->
                 </div>
 
                 <div class="profile-actions-row">
