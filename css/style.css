@@ -3,6 +3,7 @@
    Thèmes : midnight (défaut), dark, light
    + Visionneuse / Éditeur d'image + Notifications
    + Fenêtre d'alerte de nouveau message (in-app)
+   + Profil style WhatsApp
    ============================================================ */
 
 /* ============================================================
@@ -30,6 +31,7 @@ html[data-theme="midnight"] {
     --header-bg: rgba(15, 23, 42, 0.95);
     --overlay-bg: rgba(2, 6, 23, 0.78);
     --editor-bg: #050810;
+    --profile-action-bg: rgba(148, 163, 184, 0.12);
 }
 
 html[data-theme="dark"] {
@@ -53,6 +55,7 @@ html[data-theme="dark"] {
     --header-bg: rgba(10, 10, 10, 0.96);
     --overlay-bg: rgba(0, 0, 0, 0.85);
     --editor-bg: #000000;
+    --profile-action-bg: rgba(255, 255, 255, 0.08);
 }
 
 html[data-theme="light"] {
@@ -76,6 +79,7 @@ html[data-theme="light"] {
     --header-bg: rgba(255, 255, 255, 0.96);
     --overlay-bg: rgba(15, 23, 42, 0.55);
     --editor-bg: #0f172a;
+    --profile-action-bg: rgba(15, 23, 42, 0.06);
 }
 
 /* ============================================================
@@ -134,7 +138,7 @@ button {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 26px 20px;
+    padding: calc(30px + env(safe-area-inset-top, 0px)) 20px 26px;
     background:
         radial-gradient(circle at top right, rgba(79, 70, 229, 0.26), transparent 55%),
         radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.16), transparent 55%),
@@ -302,13 +306,13 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   5. EN-TÊTE PRINCIPAL
+   5. EN-TÊTE PRINCIPAL (descendu pour ne plus coller au haut)
    ============================================================ */
 .app-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
+    padding: calc(22px + env(safe-area-inset-top, 0px)) 14px 14px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -427,7 +431,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .new-chat-bar {
-    padding: 10px 14px;
+    padding: 12px 14px;
     display: flex;
     gap: 8px;
     border-bottom: 1px solid var(--border);
@@ -437,10 +441,10 @@ html[data-theme="light"] .auth-error {
 
 .new-chat-bar input {
     flex: 1;
-    padding: 10px 13px;
+    padding: 11px 14px;
     background: var(--bg-input);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 14px;
     font-size: 14px;
     outline: none;
     min-width: 0;
@@ -453,7 +457,7 @@ html[data-theme="light"] .auth-error {
 .btn-new-chat {
     padding: 0 14px;
     border: none;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--accent);
     color: #fff;
     font-weight: 700;
@@ -477,7 +481,7 @@ html[data-theme="light"] .auth-error {
 .chats-list {
     flex: 1;
     overflow-y: auto;
-    padding: 8px 10px;
+    padding: 10px 10px 16px;
 }
 
 .empty-state {
@@ -507,12 +511,12 @@ html[data-theme="light"] .auth-error {
 .chat-item {
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 11px;
+    gap: 12px;
+    padding: 12px 11px;
     border-radius: 14px;
     cursor: pointer;
     transition: background 0.15s;
-    margin-bottom: 3px;
+    margin-bottom: 4px;
 }
 
 .chat-item:hover {
@@ -520,8 +524,8 @@ html[data-theme="light"] .auth-error {
 }
 
 .chat-avatar {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -550,7 +554,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
 }
 
 .chat-name {
@@ -604,7 +608,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   7. ÉCRAN DISCUSSION
+   7. ÉCRAN DISCUSSION (en-tête descendu)
    ============================================================ */
 #chat-screen {
     position: absolute;
@@ -619,7 +623,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 10px;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 10px 12px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -905,7 +909,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: flex-end;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 8px 10px 12px;
     background: var(--bg-panel);
     border-top: 1px solid var(--border);
     flex-shrink: 0;
@@ -953,7 +957,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   8. MODALES / PARAMÈTRES / PROFIL
+   8. MODALES / PARAMÈTRES
    ============================================================ */
 .modal-overlay {
     position: fixed;
@@ -982,7 +986,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px;
+    padding: 16px 16px 14px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
@@ -1213,56 +1217,139 @@ html[data-theme="light"] .auth-error {
     flex: 1;
 }
 
+/* ============================================================
+   8bis. PROFIL STYLE WHATSAPP
+   ============================================================ */
 .modal-profile {
-    max-height: 75dvh;
+    max-height: 90dvh;
+    border-radius: 22px 22px 0 0;
+    background: var(--bg-panel);
+}
+
+.modal-profile .modal-sheet-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    border-bottom: none;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent);
+}
+
+.modal-profile .modal-sheet-header h2 {
+    color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.modal-profile .modal-sheet-header .btn-icon {
+    color: #fff;
+    background: rgba(0, 0, 0, 0.35);
 }
 
 .profile-body {
-    align-items: center;
+    padding: 0 0 24px;
+    align-items: stretch;
     text-align: center;
-    padding: 24px 20px;
+    gap: 0;
 }
 
-.profile-avatar-large {
-    width: 96px;
-    height: 96px;
-    border-radius: 50%;
+.profile-cover {
+    width: 100%;
+    height: 150px;
     background: linear-gradient(135deg, var(--primary), var(--accent));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 34px;
-    font-weight: 700;
-    color: #fff;
-    margin-bottom: 14px;
     background-size: cover;
     background-position: center;
-    overflow: hidden;
+    position: relative;
     flex-shrink: 0;
 }
 
-.profile-avatar-large img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.profile-avatar-wrap {
+    position: relative;
+    width: 108px;
+    height: 108px;
+    margin: -54px auto 12px;
+    z-index: 4;
 }
 
-.profile-body h3 {
-    font-size: 20px;
+.profile-avatar-wrap .profile-avatar-large {
+    width: 108px;
+    height: 108px;
+    margin: 0;
+    border: 4px solid var(--bg-panel);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    font-size: 38px;
+}
+
+.profile-info {
+    padding: 0 20px;
+}
+
+.profile-info h3 {
+    font-size: 21px;
     font-weight: 700;
+    margin-bottom: 4px;
+    color: var(--text);
+}
+
+.profile-phone {
+    font-size: 14px;
+    color: var(--text-muted);
     margin-bottom: 4px;
 }
 
-.profile-body p {
-    font-size: 14px;
-    color: var(--text-muted);
-}
-
 .profile-status {
-    margin-top: 8px;
     font-size: 13px;
     color: var(--accent);
     font-weight: 600;
+    margin-top: 2px;
+}
+
+.profile-actions-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 26px;
+    padding: 20px 18px 8px;
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+}
+
+.profile-action-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 12px;
+    transition: transform 0.15s, opacity 0.15s;
+}
+
+.profile-action-btn:active {
+    transform: scale(0.95);
+}
+
+.profile-action-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--profile-action-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--text);
+    transition: background 0.15s, color 0.15s;
+}
+
+.profile-action-btn:hover .profile-action-icon {
+    background: rgba(79, 70, 229, 0.18);
+    color: var(--primary-light);
 }
 
 /* ============================================================
@@ -1747,6 +1834,16 @@ html[data-theme="light"] .auth-error {
    13. RESPONSIVE
    ============================================================ */
 @media (max-width: 420px) {
+    .app-header {
+        padding-top: calc(20px + env(safe-area-inset-top, 0px));
+        padding-bottom: 12px;
+    }
+
+    .chat-header {
+        padding-top: calc(18px + env(safe-area-inset-top, 0px));
+        padding-bottom: 10px;
+    }
+
     .brand-logo {
         width: 56px;
         height: 56px;
@@ -1809,5 +1906,32 @@ html[data-theme="light"] .auth-error {
         width: 54px;
         height: 54px;
         font-size: 20px;
+    }
+
+    .profile-cover {
+        height: 130px;
+    }
+
+    .profile-avatar-wrap {
+        width: 96px;
+        height: 96px;
+        margin-top: -48px;
+    }
+
+    .profile-avatar-wrap .profile-avatar-large {
+        width: 96px;
+        height: 96px;
+        font-size: 34px;
+    }
+
+    .profile-actions-row {
+        gap: 18px;
+        padding: 18px 12px 6px;
+    }
+
+    .profile-action-icon {
+        width: 48px;
+        height: 48px;
+        font-size: 18px;
     }
 }
