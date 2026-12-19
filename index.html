@@ -112,19 +112,30 @@
             </div>
 
             <div class="header-right">
-                <div class="header-user" id="btn-open-settings" title="Paramètres">
+                <div class="header-user" id="btn-open-settings" title="Profil et paramètres">
                     <div class="avatar" id="my-avatar">?</div>
                     <div class="header-user-info">
                         <div class="header-user-name" id="my-name">...</div>
                         <div class="header-user-phone" id="my-phone">...</div>
                     </div>
                 </div>
-                <button class="btn-icon" id="btn-settings" type="button" title="Paramètres">
-                    <i class="fa-solid fa-gear"></i>
-                </button>
-                <button class="btn-icon" id="btn-logout" type="button" title="Déconnexion">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                </button>
+
+                <div class="top-menu-wrap">
+                    <button class="btn-icon" id="btn-top-menu" type="button" title="Plus d'options">
+                        <i class="fa-solid fa-ellipsis-vertical"></i>
+                    </button>
+
+                    <div id="top-menu-dropdown" class="top-menu-dropdown hidden">
+                        <button id="btn-settings" type="button">
+                            <i class="fa-solid fa-gear"></i>
+                            <span>Paramètres</span>
+                        </button>
+                        <button id="btn-logout" type="button" class="danger">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Déconnexion</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </header>
 
@@ -141,20 +152,78 @@
             </div>
         </div>
 
-        <div class="new-chat-bar">
-            <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+33 6 12 34 56 78)">
-            <button class="btn-new-chat" id="btn-lookup" type="button">
-                <i class="fa-solid fa-paper-plane"></i> <span>Discuter</span>
-            </button>
+        <!-- Contenu des onglets -->
+        <div class="home-content">
+
+            <!-- Onglet Discussions -->
+            <div id="tab-discussions" class="tab-panel">
+                <div class="new-chat-bar">
+                    <input type="tel" id="lookup-phone" placeholder="Écrire à un numéro (+33 6 12 34 56 78)">
+                    <button class="btn-new-chat" id="btn-lookup" type="button">
+                        <i class="fa-solid fa-paper-plane"></i> <span>Discuter</span>
+                    </button>
+                </div>
+
+                <div class="chats-list" id="chats-list">
+                    <div class="empty-state">
+                        <i class="fa-regular fa-comment-dots"></i>
+                        <p>Aucune discussion</p>
+                        <small>Saisissez un numéro inscrit ci-dessus pour commencer</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Onglet Groupe -->
+            <div id="tab-groups" class="tab-panel hidden">
+                <div class="empty-state" style="margin-top:40px;">
+                    <i class="fa-solid fa-users"></i>
+                    <p>Groupes</p>
+                    <small>La création de groupes arrive très bientôt.</small>
+                </div>
+            </div>
+
+            <!-- Onglet Statut -->
+            <div id="tab-status" class="tab-panel hidden">
+                <div class="empty-state" style="margin-top:40px;">
+                    <i class="fa-solid fa-circle-notch"></i>
+                    <p>Statuts</p>
+                    <small>Partagez des statuts bientôt disponibles.</small>
+                </div>
+            </div>
+
+            <!-- Onglet Profil -->
+            <div id="tab-profile" class="tab-panel hidden">
+                <div class="tab-profile-card">
+                    <div class="tab-profile-avatar" id="tab-my-avatar">?</div>
+                    <h3 id="tab-my-name">...</h3>
+                    <p id="tab-my-phone">...</p>
+                    <button class="btn-primary-full" id="btn-tab-open-settings" type="button">
+                        <i class="fa-solid fa-gear"></i> Ouvrir les paramètres
+                    </button>
+                </div>
+            </div>
+
         </div>
 
-        <div class="chats-list" id="chats-list">
-            <div class="empty-state">
-                <i class="fa-regular fa-comment-dots"></i>
-                <p>Aucune discussion</p>
-                <small>Saisissez un numéro inscrit ci-dessus pour commencer</small>
-            </div>
-        </div>
+        <!-- Barre de navigation en bas -->
+        <nav class="bottom-nav" id="bottom-nav">
+            <button class="bottom-nav-btn active" data-tab="discussions" type="button">
+                <i class="fa-solid fa-comment"></i>
+                <span>Discussions</span>
+            </button>
+            <button class="bottom-nav-btn" data-tab="groups" type="button">
+                <i class="fa-solid fa-users"></i>
+                <span>Groupe</span>
+            </button>
+            <button class="bottom-nav-btn" data-tab="status" type="button">
+                <i class="fa-solid fa-circle-notch"></i>
+                <span>Statut</span>
+            </button>
+            <button class="bottom-nav-btn" data-tab="profile" type="button">
+                <i class="fa-solid fa-user"></i>
+                <span>Profil</span>
+            </button>
+        </nav>
     </section>
 
     <!-- ================= DISCUSSION ================= -->
