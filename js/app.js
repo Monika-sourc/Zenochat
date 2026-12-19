@@ -1,6 +1,6 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
-// Worker v3
+// Worker v3 + Pont natif Android (FCM + notifications)
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -17,6 +17,22 @@ const MAX_BACKGROUNDS = 5;
 const MAX_MEDIA_BYTES = 380 * 1024;
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 const CHUNK_BYTES = 240 * 1024;
+
+function isNativeAndroidApp() {
+    try {
+        return !!(window.AndroidBridge) || /ZenoChatNative/i.test(navigator.userAgent || '');
+    } catch {
+        return false;
+    }
+}
+
+function syncNativeAuth() {
+    try {
+        if (window.AndroidBridge && window.AndroidBridge.syncAuth && state.token) {
+            window.AndroidBridge.syncAuth(state.token, state.user ? state.user.id : '');
+        }
+    } catch {}
+}
 
 const state = {
     token: localStorage.getItem(TOKEN_KEY) || null,
@@ -354,6 +370,7 @@ function saveSession(token, user) {
     state.user = user;
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    syncNativeAuth();
 }
 
 function clearSession() {
@@ -563,6 +580,7 @@ async function enterApp() {
     restoreChatsCache();
     renderChats(true);
     startAllPolling();
+    syncNativeAuth();
     await loadChats(true);
     await processPendingChat();
 
@@ -612,6 +630,11 @@ async function openChatById(userId, opts = {}) {
         showToast(err.message || 'Discussion introuvable', 'error');
     }
 }
+
+window.ZenoOpenChat = async (chatId) => {
+    if (!chatId) return;
+    await openChatById(chatId);
+};
 
 // ============================================================
 // CACHES
@@ -2275,13 +2298,13 @@ function hideInstallBanner() {
 }
 
 function showInstallBanner() {
-    if (isStandaloneMode()) { hideInstallBanner(); return; }
+    if (isStandaloneMode() || isNativeAndroidApp()) { hideInstallBanner(); return; }
     const b = $('install-banner');
     if (b) b.classList.remove('hidden');
 }
 
 function updateInstallBannerVisibility() {
-    if (isStandaloneMode()) {
+    if (isStandaloneMode() || isNativeAndroidApp()) {
         hideInstallBanner();
     } else {
         showInstallBanner();
@@ -2292,6 +2315,12 @@ function updateInstallUi() {
     const statusEl = $('install-status');
     const btn = $('btn-install-app');
     if (!statusEl || !btn) return;
+
+    if (isNativeAndroidApp()) {
+        statusEl.textContent = "ZenoChat fonctionne comme une application Android native.";
+        btn.classList.add('hidden');
+        return;
+    }
 
     if (isStandaloneMode()) {
         statusEl.textContent = "ZenoChat est installé et fonctionne comme une application.";
@@ -2365,7 +2394,7 @@ function setupInstallUi() {
 }
 
 // ============================================================
-// NOTIFICATIONS WEB PUSH
+// NOTIFICATIONS WEB PUSH + NATIF ANDROID
 // ============================================================
 function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -2399,6 +2428,13 @@ async function updatePushUi() {
     const enableBtn = $('btn-enable-push');
     const disableBtn = $('btn-disable-push');
     if (!statusEl || !enableBtn || !disableBtn) return;
+
+    if (window.AndroidBridge) {
+        statusEl.textContent = "Notifications natives Android activées pour ZenoChat.";
+        enableBtn.classList.add('hidden');
+        disableBtn.classList.add('hidden');
+        return;
+    }
 
     const supported = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
     if (!supported) {
@@ -2502,6 +2538,7 @@ async function disablePushNotifications() {
 async function tryAutoEnablePush() {
     try {
         if (!state.token || !state.user) return;
+        if (window.AndroidBridge) return;
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
 
         const reg = await ensureServiceWorker();
@@ -2534,6 +2571,12 @@ async function tryAutoEnablePush() {
 
 async function sendTestNotification() {
     try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.showTestNotification === 'function') {
+            window.AndroidBridge.showTestNotification();
+            showSettingsFeedback('Notification de test envoyée');
+            return;
+        }
+
         if (!('Notification' in window) || Notification.permission !== 'granted') {
             showSettingsFeedback("Autorisez d'abord les notifications (bouton Activer).", true);
             await enablePushNotifications(false);
@@ -2974,7 +3017,7 @@ async function boot() {
     setupInstallUi();
     window.addEventListener('popstate', onPopState);
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.AndroidBridge) {
         ensureServiceWorker();
     }
 
@@ -2983,6 +3026,7 @@ async function boot() {
             if (state.activeChatUser) loadMessages(false);
             else loadChats(true);
             pollCalls();
+            syncNativeAuth();
         }
     });
 
