@@ -3,6 +3,7 @@
 // Worker v3 + Pont natif Android (FCM + notifications)
 // + Menu 3 points + Barre du bas en carte + Profil dédié
 // + Paramètres en cartes avec crayon (édition à la demande)
+// + Profil destinataire en lecture seule (infos publiques)
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -1199,6 +1200,11 @@ async function loadMessages(scrollToBottom = false) {
             updateChatStatus(data.other);
             applyAvatar($('chat-avatar'), data.other);
             $('chat-name').textContent = data.other.name || data.other.phone;
+            if (!$('profile-modal').classList.contains('hidden')) {
+                renderPublicProfileFields(data.other);
+                applyProfileCover($('profile-modal-cover'), data.other);
+                applyAvatar($('profile-modal-avatar'), data.other);
+            }
         }
         renderMessages(scrollToBottom);
     } catch (err) {
@@ -2032,40 +2038,47 @@ function setupImageEditorEvents() {
 }
 
 // ============================================================
-// PROFIL DE L'AUTRE (LECTURE SEULE)
+// PROFIL DE L'AUTRE (LECTURE SEULE — INFOS PUBLIQUES)
 // ============================================================
 function renderPublicProfileFields(user) {
     const container = $('profile-modal-fields');
     if (!container) return;
     const p = (user && user.profile && typeof user.profile === 'object') ? user.profile : {};
+
     const rows = [];
-    const push = (icon, label, val) => {
-        if (val === undefined || val === null || String(val).trim() === '') return;
+    const push = (icon, label, val, fallback = 'Non renseigné') => {
+        const text = (val !== undefined && val !== null && String(val).trim() !== '')
+            ? String(val).trim()
+            : fallback;
         rows.push(`
             <div class="profile-public-row">
                 <div class="profile-public-icon"><i class="fa-solid ${icon}"></i></div>
                 <div class="profile-public-text">
                     <span>${escapeHtml(label)}</span>
-                    <strong>${escapeHtml(String(val))}</strong>
+                    <strong>${escapeHtml(text)}</strong>
                 </div>
             </div>
         `);
     };
+
+    push('fa-phone', 'Numéro de téléphone', user.phone);
     push('fa-quote-left', 'Bio', p.bio);
     push('fa-location-dot', 'Localisation', p.location);
     push('fa-globe', 'Pays', p.country);
     push('fa-cake-candles', 'Âge', p.age);
-    push('fa-venus-mars', 'Genre', p.gender);
+    push('fa-venus-mars', 'Genre', p.gender, 'Non précisé');
     push('fa-briefcase', 'Profession', p.profession);
     push('fa-envelope', 'Email', p.email);
     push('fa-calendar-days', 'Disponibilité', p.availability);
     push('fa-link', 'Site web', p.website);
+
     container.innerHTML = rows.join('');
 }
 
 function openProfileUi() {
     const u = state.activeChatUser;
     if (!u) return;
+
     applyAvatar($('profile-modal-avatar'), u);
     applyProfileCover($('profile-modal-cover'), u);
     $('profile-modal-name').textContent = u.name || u.phone;
@@ -2073,9 +2086,32 @@ function openProfileUi() {
     $('profile-modal-status').textContent = isOnline(u.lastSeen)
         ? 'En ligne'
         : (u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : 'Hors ligne');
+
     renderPublicProfileFields(u);
     $('profile-modal').classList.remove('hidden');
     pushNav('profile');
+
+    // Recharge les infos publiques à jour du destinataire (lecture seule)
+    (async () => {
+        try {
+            const data = await api(`/user?id=${encodeURIComponent(u.id)}`);
+            if (!data || !data.user) return;
+            if (!state.activeChatUser || state.activeChatUser.id !== u.id) return;
+            state.activeChatUser = { ...state.activeChatUser, ...data.user };
+            const fresh = state.activeChatUser;
+
+            if (!$('profile-modal').classList.contains('hidden')) {
+                applyAvatar($('profile-modal-avatar'), fresh);
+                applyProfileCover($('profile-modal-cover'), fresh);
+                $('profile-modal-name').textContent = fresh.name || fresh.phone;
+                $('profile-modal-phone').textContent = fresh.phone;
+                $('profile-modal-status').textContent = isOnline(fresh.lastSeen)
+                    ? 'En ligne'
+                    : (fresh.lastSeen ? 'Vu ' + formatTime(fresh.lastSeen) : 'Hors ligne');
+                renderPublicProfileFields(fresh);
+            }
+        } catch {}
+    })();
 }
 
 function closeProfileUi() { $('profile-modal').classList.add('hidden'); }
