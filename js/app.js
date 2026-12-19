@@ -1,7 +1,8 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
 // Worker v3 + Pont natif Android (FCM + notifications)
-// + Menu 3 points + Barre de navigation basse + Profil dédié
+// + Menu 3 points + Barre du bas en carte + Profil dédié
+// + Paramètres en cartes avec crayon (édition à la demande)
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -19,12 +20,15 @@ const MAX_MEDIA_BYTES = 380 * 1024;
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 const CHUNK_BYTES = 240 * 1024;
 
+const SETTINGS_PROFILE_FIELDS = [
+    'bio', 'location', 'country', 'age', 'gender',
+    'profession', 'email', 'availability', 'website'
+];
+
 function isNativeAndroidApp() {
     try {
         return !!(window.AndroidBridge) || /ZenoChatNative/i.test(navigator.userAgent || '');
-    } catch {
-        return false;
-    }
+    } catch { return false; }
 }
 
 function syncNativeAuth() {
@@ -216,9 +220,18 @@ function themeLabel(theme) {
     return 'Bleu nuit';
 }
 
+function userPublicProfile() {
+    const u = state.user || {};
+    return (u.profile && typeof u.profile === 'object') ? u.profile : {};
+}
+
+// ============================================================
+// MISE À JOUR UI PROFIL / PARAMÈTRES
+// ============================================================
 function updateProfileTabUi() {
     const u = state.user;
     if (!u) return;
+    const p = userPublicProfile();
 
     if ($('tab-my-name')) $('tab-my-name').textContent = u.name || u.phone;
     if ($('tab-my-phone')) $('tab-my-phone').textContent = u.phone;
@@ -228,21 +241,69 @@ function updateProfileTabUi() {
     applyAvatar($('tab-my-avatar'), u);
     applyProfileCover($('tab-profile-cover'), u);
 
+    const setVal = (id, val, fallback = 'Non renseigné') => {
+        const el = $(id);
+        if (!el) return;
+        el.textContent = val && String(val).trim() ? val : fallback;
+    };
+
+    setVal('tab-profile-bio', p.bio);
+    setVal('tab-profile-location', p.location);
+    setVal('tab-profile-country', p.country);
+    setVal('tab-profile-age', p.age);
+    setVal('tab-profile-gender', p.gender, 'Non précisé');
+    setVal('tab-profile-profession', p.profession);
+    setVal('tab-profile-email', p.email);
+    setVal('tab-profile-availability', p.availability);
+    setVal('tab-profile-website', p.website);
+
     let notifStatus = 'Notifications activées';
-    if (window.AndroidBridge) {
-        notifStatus = 'Notifications activées';
-    } else if ('Notification' in window) {
+    if (window.AndroidBridge) notifStatus = 'Notifications activées';
+    else if ('Notification' in window) {
         if (Notification.permission === 'granted') notifStatus = 'Notifications activées';
         else if (Notification.permission === 'denied') notifStatus = 'Notifications bloquées';
         else notifStatus = 'Notifications désactivées';
     }
     if ($('tab-profile-notif-status')) $('tab-profile-notif-status').textContent = notifStatus;
 
-    let appStatus = 'Application mobile';
-    if (isNativeAndroidApp()) appStatus = 'Application mobile';
-    else if (isStandaloneMode()) appStatus = 'Application mobile';
-    else appStatus = 'Application mobile';
-    if ($('tab-profile-app-status')) $('tab-profile-app-status').textContent = appStatus;
+    if ($('tab-profile-app-status')) $('tab-profile-app-status').textContent = 'Application mobile';
+}
+
+function updateSettingsValues() {
+    const u = state.user;
+    if (!u) return;
+    const p = userPublicProfile();
+
+    const setVal = (field, val, fallback = 'Non renseigné') => {
+        const el = $('set-value-' + field);
+        if (!el) return;
+        el.textContent = (val !== undefined && val !== null && String(val).trim()) ? val : fallback;
+    };
+
+    setVal('firstName', u.firstName);
+    setVal('lastName', u.lastName);
+    setVal('phone', u.phone);
+    setVal('bio', p.bio);
+    setVal('location', p.location);
+    setVal('country', p.country);
+    setVal('age', p.age);
+    setVal('gender', p.gender, 'Non précisé');
+    setVal('profession', p.profession);
+    setVal('email', p.email);
+    setVal('availability', p.availability);
+    setVal('website', p.website);
+    setVal('theme', themeLabel(u.theme));
+    setVal('chatBg', (u.chatBg && u.chatBg !== 'default') ? u.chatBg : 'Par défaut');
+}
+
+function refreshUserUi() {
+    const u = state.user;
+    if (!u) return;
+    if ($('my-name')) $('my-name').textContent = u.name || u.phone;
+    if ($('my-phone')) $('my-phone').textContent = u.phone;
+    applyAvatar($('my-avatar'), u);
+    updateProfileTabUi();
+    updateSettingsValues();
 }
 
 // ============================================================
@@ -287,9 +348,7 @@ function switchHomeTab(tab) {
     });
     const target = $(`tab-${tab}`);
     if (target) target.classList.remove('hidden');
-    if (tab === 'profile') {
-        updateProfileTabUi();
-    }
+    if (tab === 'profile') updateProfileTabUi();
 }
 
 function setupBottomNav() {
@@ -300,7 +359,6 @@ function setupBottomNav() {
         });
     });
 
-    // Caméra photo de profil (depuis la page Profil)
     $('btn-tab-change-avatar')?.addEventListener('click', () => {
         const avatars = Array.isArray(state.user?.avatars) ? state.user.avatars : [];
         if (avatars.length >= MAX_AVATARS) {
@@ -311,7 +369,6 @@ function setupBottomNav() {
         $('input-avatar-file').click();
     });
 
-    // Caméra photo de couverture (depuis la page Profil)
     $('btn-tab-change-cover')?.addEventListener('click', () => {
         const bgs = Array.isArray(state.user?.backgrounds) ? state.user.backgrounds : [];
         if (bgs.length >= MAX_BACKGROUNDS) {
@@ -331,6 +388,141 @@ function setupBottomNav() {
 }
 
 // ============================================================
+// ÉDITEURS DE PARAMÈTRES (crayon ✏️)
+// ============================================================
+function openSettingsEditor(field) {
+    const editor = $('set-editor-' + field);
+    const value = $('set-value-' + field);
+    if (!editor || !value) return;
+    value.classList.add('hidden');
+    editor.classList.remove('hidden');
+
+    if (field === 'theme') {
+        const cur = state.user?.theme || 'midnight';
+        document.querySelectorAll('#set-editor-theme .theme-option').forEach((b) => {
+            b.classList.toggle('active', b.dataset.themeValue === cur);
+        });
+        return;
+    }
+
+    const input = $('set-input-' + field);
+    if (!input) return;
+
+    const u = state.user || {};
+    const p = userPublicProfile();
+    let current = '';
+
+    if (field === 'firstName') current = u.firstName || '';
+    else if (field === 'lastName') current = u.lastName || '';
+    else if (field === 'phone') current = u.phone || '';
+    else if (field === 'chatBg') {
+        current = (u.chatBg && /^#[0-9a-fA-F]{6}$/.test(u.chatBg)) ? u.chatBg : '#070b14';
+    } else {
+        current = p[field] || '';
+    }
+
+    input.value = current;
+    setTimeout(() => { try { input.focus(); } catch {} }, 40);
+}
+
+function closeSettingsEditor(field) {
+    const editor = $('set-editor-' + field);
+    const value = $('set-value-' + field);
+    if (editor) editor.classList.add('hidden');
+    if (value) value.classList.remove('hidden');
+}
+
+async function saveSettingsField(field) {
+    const u = state.user;
+    if (!u) return;
+
+    let body = null;
+
+    if (field === 'firstName' || field === 'lastName') {
+        const fn = field === 'firstName' ? ($('set-input-firstName').value || '').trim() : (u.firstName || '');
+        const ln = field === 'lastName' ? ($('set-input-lastName').value || '').trim() : (u.lastName || '');
+        if (!fn) { showSettingsFeedback('Prénom requis', true); return; }
+        body = { firstName: fn, lastName: ln };
+    } else if (field === 'phone') {
+        const ph = ($('set-input-phone').value || '').trim();
+        if (!ph) { showSettingsFeedback('Numéro requis', true); return; }
+        body = { phone: ph };
+    } else if (field === 'chatBg') {
+        const v = $('set-input-chatBg')?.value || '#070b14';
+        body = { chatBg: v };
+    } else if (SETTINGS_PROFILE_FIELDS.includes(field)) {
+        let v = ($('set-input-' + field)?.value || '').trim();
+        if (field === 'age' && v) {
+            const n = parseInt(v, 10);
+            if (!isFinite(n) || n < 5 || n > 120) { showSettingsFeedback('Âge invalide', true); return; }
+            v = String(n);
+        }
+        if (field === 'email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
+            showSettingsFeedback('Email invalide', true); return;
+        }
+        body = { profile: { [field]: v } };
+    } else {
+        return;
+    }
+
+    try {
+        const data = await api('/me', { method: 'PATCH', body });
+        state.user = data.user;
+        localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+        refreshUserUi();
+        closeSettingsEditor(field);
+        if (field === 'chatBg') applyChatBg();
+        showSettingsFeedback('Modifié');
+    } catch (err) {
+        showSettingsFeedback(err.message || 'Erreur', true);
+    }
+}
+
+function setupSettingsEditors() {
+    const container = document.querySelector('#settings-screen .modal-sheet-body');
+    if (!container || container._zcSettingsEditors) return;
+    container._zcSettingsEditors = true;
+
+    container.addEventListener('click', async (e) => {
+        const pen = e.target.closest('.set-pen');
+        if (pen) {
+            const field = pen.dataset.penFor;
+            if (field) openSettingsEditor(field);
+            return;
+        }
+        const save = e.target.closest('.set-save');
+        if (save) {
+            const field = save.dataset.saveFor;
+            if (field) await saveSettingsField(field);
+            return;
+        }
+        const cancel = e.target.closest('.set-cancel');
+        if (cancel) {
+            const field = cancel.dataset.cancelFor;
+            if (field) closeSettingsEditor(field);
+            return;
+        }
+        const themeBtn = e.target.closest('.theme-option[data-theme-value]');
+        if (themeBtn) {
+            const theme = themeBtn.dataset.themeValue;
+            try {
+                applyTheme(theme);
+                const data = await api('/me', { method: 'PATCH', body: { theme } });
+                state.user = data.user;
+                localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+                updateSettingsValues();
+                updateProfileTabUi();
+                closeSettingsEditor('theme');
+                showSettingsFeedback('Thème mis à jour');
+            } catch (err) {
+                showSettingsFeedback(err.message || 'Erreur thème', true);
+            }
+            return;
+        }
+    });
+}
+
+// ============================================================
 // ALERTE NOUVEAU MESSAGE (DANS L'APP)
 // ============================================================
 function loadKnownUnread() {
@@ -341,7 +533,6 @@ function loadKnownUnread() {
         return obj && typeof obj === 'object' ? obj : {};
     } catch { return {}; }
 }
-
 function saveKnownUnread(obj) {
     try { localStorage.setItem(KNOWN_UNREAD_KEY, JSON.stringify(obj || {})); } catch {}
 }
@@ -358,13 +549,10 @@ function previewForMessage(lm) {
 function showInAppAlert(chat, messagePreview) {
     if (!chat || !chat.user) return;
     state.inappAlertChatId = chat.user.id;
-
     const av = $('inapp-alert-avatar');
     if (av) applyAvatar(av, chat.user);
-
-    $('inapp-alert-title').textContent = chat.user.name || chat.user.phone || 'Nouveau message';
-    $('inapp-alert-body').textContent = messagePreview || 'Vous avez reçu un nouveau message.';
-
+    if ($('inapp-alert-title')) $('inapp-alert-title').textContent = chat.user.name || chat.user.phone || 'Nouveau message';
+    if ($('inapp-alert-body')) $('inapp-alert-body').textContent = messagePreview || 'Vous avez reçu un nouveau message.';
     $('inapp-alert-modal').classList.remove('hidden');
     pushNav('inapp-alert');
 }
@@ -387,14 +575,11 @@ $('inapp-alert-open')?.addEventListener('click', async () => {
     if (history.state && history.state.zc === 'inapp-alert') {
         try { history.back(); } catch {}
     }
-    if (cid) {
-        await openChatById(cid);
-    }
+    if (cid) await openChatById(cid);
 });
 
 function detectNewIncomingAndAlert() {
     if (!state.chats || !state.chats.length) return;
-
     const known = loadKnownUnread();
     const nextKnown = { ...known };
     let detected = null;
@@ -407,33 +592,21 @@ function detectNewIncomingAndAlert() {
             nextKnown[u.id] = { lastId: lm ? lm.id : null, unread: c.unread || 0 };
             continue;
         }
-
         const prev = known[u.id];
         const prevUnread = prev ? (prev.unread || 0) : 0;
         const prevLastId = prev ? prev.lastId : null;
-
         const isNewUnread = (c.unread || 0) > prevUnread || (lm.id && lm.id !== prevLastId);
         const active = state.activeChatUser && state.activeChatUser.id === u.id;
-
         if (isNewUnread && !active) {
-            if (!detected) {
-                detected = {
-                    chat: c,
-                    messagePreview: previewForMessage(lm)
-                };
-            }
+            if (!detected) detected = { chat: c, messagePreview: previewForMessage(lm) };
         }
-
         nextKnown[u.id] = { lastId: lm ? lm.id : null, unread: c.unread || 0 };
     }
-
     saveKnownUnread(nextKnown);
 
     if (detected && !state.call && !state.incomingCall) {
         const modalHidden = $('inapp-alert-modal').classList.contains('hidden');
-        if (modalHidden) {
-            showInAppAlert(detected.chat, detected.messagePreview);
-        }
+        if (modalHidden) showInAppAlert(detected.chat, detected.messagePreview);
     }
 }
 
@@ -538,12 +711,10 @@ function clearSession() {
 function applyTheme(theme) {
     const t = ['midnight', 'dark', 'light'].includes(theme) ? theme : 'midnight';
     document.documentElement.setAttribute('data-theme', t);
-    document.querySelectorAll('.theme-option').forEach((el) => {
-        el.classList.toggle('active', el.dataset.theme === t);
+    document.querySelectorAll('.theme-option[data-theme-value]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.themeValue === t);
     });
-    if ($('tab-profile-theme-label')) {
-        $('tab-profile-theme-label').textContent = themeLabel(t);
-    }
+    updateSettingsValues();
 }
 
 function applyChatBg() {
@@ -581,36 +752,12 @@ function onPopState() {
         }
         return;
     }
-
-    if (state.incomingCall) {
-        rejectIncomingCall();
-        return;
-    }
-
-    if (!$('inapp-alert-modal').classList.contains('hidden')) {
-        hideInAppAlert();
-        return;
-    }
-
-    if (!$('image-editor-modal').classList.contains('hidden')) {
-        closeImageEditorUi();
-        return;
-    }
-
-    if (!$('profile-modal').classList.contains('hidden')) {
-        closeProfileUi();
-        return;
-    }
-
-    if (!$('settings-screen').classList.contains('hidden')) {
-        closeSettingsUi();
-        return;
-    }
-
-    if (!$('chat-screen').classList.contains('hidden')) {
-        closeChatUi();
-        return;
-    }
+    if (state.incomingCall) { rejectIncomingCall(); return; }
+    if (!$('inapp-alert-modal').classList.contains('hidden')) { hideInAppAlert(); return; }
+    if (!$('image-editor-modal').classList.contains('hidden')) { closeImageEditorUi(); return; }
+    if (!$('profile-modal').classList.contains('hidden')) { closeProfileUi(); return; }
+    if (!$('settings-screen').classList.contains('hidden')) { closeSettingsUi(); return; }
+    if (!$('chat-screen').classList.contains('hidden')) { closeChatUi(); return; }
 }
 
 // ============================================================
@@ -728,10 +875,7 @@ async function enterApp() {
     syncNativeAuth();
     await loadChats(true);
     await processPendingChat();
-
-    if (isStandaloneMode()) {
-        setTimeout(() => { tryAutoEnablePush(); }, 600);
-    }
+    if (isStandaloneMode()) setTimeout(() => { tryAutoEnablePush(); }, 600);
 }
 
 function consumeChatParamFromUrl() {
@@ -787,10 +931,7 @@ window.ZenoOpenChat = async (chatId) => {
 function saveChatsCache() {
     if (!state.user) return;
     try {
-        localStorage.setItem(CHATS_CACHE_KEY, JSON.stringify({
-            userId: state.user.id,
-            chats: state.chats
-        }));
+        localStorage.setItem(CHATS_CACHE_KEY, JSON.stringify({ userId: state.user.id, chats: state.chats }));
     } catch {}
 }
 
@@ -800,9 +941,7 @@ function restoreChatsCache() {
         const raw = localStorage.getItem(CHATS_CACHE_KEY);
         if (!raw) return;
         const data = JSON.parse(raw);
-        if (data && data.userId === state.user.id && Array.isArray(data.chats)) {
-            state.chats = data.chats;
-        }
+        if (data && data.userId === state.user.id && Array.isArray(data.chats)) state.chats = data.chats;
     } catch {}
 }
 
@@ -813,9 +952,7 @@ function msgCacheKey(otherId) {
 function saveMessagesCache(otherId, messages) {
     if (!state.user || !otherId) return;
     try {
-        localStorage.setItem(msgCacheKey(otherId), JSON.stringify({
-            messages: (messages || []).slice(-200)
-        }));
+        localStorage.setItem(msgCacheKey(otherId), JSON.stringify({ messages: (messages || []).slice(-200) }));
     } catch {}
 }
 
@@ -826,9 +963,7 @@ function loadMessagesCache(otherId) {
         if (!raw) return [];
         const data = JSON.parse(raw);
         return data && Array.isArray(data.messages) ? data.messages : [];
-    } catch {
-        return [];
-    }
+    } catch { return []; }
 }
 
 // ============================================================
@@ -839,16 +974,12 @@ function startAllPolling() {
 
     state.pollTimer = setInterval(() => {
         if (document.visibilityState !== 'visible') return;
-        if (!state.activeChatUser && !state.call && !state.incomingCall) {
-            loadChats(true);
-        }
+        if (!state.activeChatUser && !state.call && !state.incomingCall) loadChats(true);
     }, 4000);
 
     state.chatPollTimer = setInterval(() => {
         if (document.visibilityState !== 'visible') return;
-        if (state.activeChatUser && !state.call) {
-            loadMessages(false);
-        }
+        if (state.activeChatUser && !state.call) loadMessages(false);
     }, 2000);
 
     state.callPollTimer = setInterval(() => {
@@ -910,7 +1041,6 @@ function chatsSignature(chats) {
 function renderChats(force = false) {
     const list = $('chats-list');
     if (!list) return;
-
     const sig = chatsSignature(state.chats);
     if (!force && sig === state.chatsSig) return;
     state.chatsSig = sig;
@@ -931,7 +1061,6 @@ function renderChats(force = false) {
         const preview = lm
             ? `<span class="${lm.fromMe ? 'mine' : ''}">${lm.fromMe ? 'Vous : ' : ''}${escapeHtml(lm.content || '')}</span>`
             : 'Nouvelle discussion';
-
         return `
             <div class="chat-item" data-user-id="${escapeHtml(u.id)}">
                 <div class="chat-avatar"></div>
@@ -953,10 +1082,7 @@ function renderChats(force = false) {
         const av = el.querySelector('.chat-avatar');
         const chat = state.chats.find((c) => c.user.id === uid);
         if (chat && av) applyAvatar(av, chat.user);
-
-        el.addEventListener('click', () => {
-            if (chat) openChat(chat.user);
-        });
+        el.addEventListener('click', () => { if (chat) openChat(chat.user); });
     });
 }
 
@@ -971,19 +1097,12 @@ $('lookup-phone').addEventListener('keydown', (e) => {
 async function lookupAndOpen() {
     const raw = $('lookup-phone').value.trim();
     if (!raw) { showToast('Entrez un numéro de téléphone', 'error'); return; }
-
     const btn = $('btn-lookup');
     btn.disabled = true;
     try {
         const data = await api(`/lookup?phone=${encodeURIComponent(raw)}`);
-        if (!data.found) {
-            showToast("Ce numéro n'est pas inscrit sur ZenoChat", 'error');
-            return;
-        }
-        if (data.user.id === state.user.id) {
-            showToast("C'est votre propre numéro", 'error');
-            return;
-        }
+        if (!data.found) { showToast("Ce numéro n'est pas inscrit sur ZenoChat", 'error'); return; }
+        if (data.user.id === state.user.id) { showToast("C'est votre propre numéro", 'error'); return; }
         $('lookup-phone').value = '';
         openChat(data.user);
     } catch (err) {
@@ -999,7 +1118,6 @@ async function lookupAndOpen() {
 function openChat(otherUser, opts = {}) {
     if (!otherUser) return;
     if (state.call) return;
-
     closeSettingsUi();
     closeProfileUi();
     hideMsgActionMenu();
@@ -1007,40 +1125,26 @@ function openChat(otherUser, opts = {}) {
     hideTopMenu();
     state.editingMsgId = null;
     $('edit-bar').classList.add('hidden');
-
     state.activeChatUser = otherUser;
     state.loadingMessages = true;
     state.messagesLoadError = false;
-
     $('home-screen').classList.add('hidden');
     $('chat-screen').classList.remove('hidden');
     pushNav('chat');
-
     applyAvatar($('chat-avatar'), otherUser);
     $('chat-name').textContent = otherUser.name || otherUser.phone;
     updateChatStatus(otherUser);
     applyChatBg();
-
     resetMessageRenderer();
-
     const cached = loadMessagesCache(otherUser.id);
-    if (cached.length) {
-        state.activeMessages = cached;
-        state.loadingMessages = false;
-    } else {
-        state.activeMessages = [];
-    }
-
+    if (cached.length) { state.activeMessages = cached; state.loadingMessages = false; }
+    else state.activeMessages = [];
     renderMessages(true, true);
     loadMessages(false);
-
     if (opts && opts.focusReply) {
         setTimeout(() => {
             const input = $('message-input');
-            if (input) {
-                input.focus();
-                input.scrollIntoView({ block: 'nearest' });
-            }
+            if (input) { input.focus(); input.scrollIntoView({ block: 'nearest' }); }
         }, 250);
     }
 }
@@ -1048,13 +1152,8 @@ function openChat(otherUser, opts = {}) {
 function updateChatStatus(u) {
     const el = $('chat-status');
     if (!el) return;
-    if (isOnline(u.lastSeen)) {
-        el.textContent = 'En ligne';
-        el.classList.add('online');
-    } else {
-        el.textContent = u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : u.phone;
-        el.classList.remove('online');
-    }
+    if (isOnline(u.lastSeen)) { el.textContent = 'En ligne'; el.classList.add('online'); }
+    else { el.textContent = u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : u.phone; el.classList.remove('online'); }
 }
 
 function closeChatUi() {
@@ -1074,11 +1173,8 @@ function closeChatUi() {
 
 function requestCloseChat() {
     if (state.call) return;
-    if (history.state && history.state.zc === 'chat') {
-        history.back();
-    } else {
-        closeChatUi();
-    }
+    if (history.state && history.state.zc === 'chat') history.back();
+    else closeChatUi();
 }
 
 $('btn-back-chat').addEventListener('click', requestCloseChat);
@@ -1086,48 +1182,33 @@ $('btn-back-chat').addEventListener('click', requestCloseChat);
 async function loadMessages(scrollToBottom = false) {
     if (!state.activeChatUser) return;
     const otherId = state.activeChatUser.id;
-
     if (state.msgFetchingChatId === otherId) return;
     state.msgFetchingChatId = otherId;
     const seq = ++state.msgFetchSeq;
 
     try {
         const data = await api(`/messages?with=${encodeURIComponent(otherId)}`);
-
         if (seq !== state.msgFetchSeq) return;
         if (!state.activeChatUser || state.activeChatUser.id !== otherId) return;
-
         state.activeMessages = data.messages || [];
         state.loadingMessages = false;
         state.messagesLoadError = false;
         saveMessagesCache(otherId, state.activeMessages);
-
         if (data.other) {
             state.activeChatUser = data.other;
             updateChatStatus(data.other);
             applyAvatar($('chat-avatar'), data.other);
             $('chat-name').textContent = data.other.name || data.other.phone;
         }
-
         renderMessages(scrollToBottom);
     } catch (err) {
         if (seq !== state.msgFetchSeq) return;
-        if (err.status === 401) {
-            clearSession();
-            showAuthScreen();
-            return;
-        }
+        if (err.status === 401) { clearSession(); showAuthScreen(); return; }
         if (!state.activeChatUser || state.activeChatUser.id !== otherId) return;
-
         state.loadingMessages = false;
-        if (!state.activeMessages.length) {
-            state.messagesLoadError = true;
-            renderMessages(false);
-        }
+        if (!state.activeMessages.length) { state.messagesLoadError = true; renderMessages(false); }
     } finally {
-        if (state.msgFetchingChatId === otherId) {
-            state.msgFetchingChatId = null;
-        }
+        if (state.msgFetchingChatId === otherId) state.msgFetchingChatId = null;
     }
 }
 
@@ -1145,25 +1226,13 @@ function resetMessageRenderer() {
 }
 
 function contentSigOf(m) {
-    return [
-        m.deleted ? 1 : 0,
-        m.content || '',
-        m.mediaId || '',
-        m.mediaType || '',
-        m.editedAt || 0,
-        m.mediaMeta ? JSON.stringify(m.mediaMeta) : ''
-    ].join('|');
+    return [m.deleted ? 1 : 0, m.content || '', m.mediaId || '', m.mediaType || '', m.editedAt || 0, m.mediaMeta ? JSON.stringify(m.mediaMeta) : ''].join('|');
 }
-
-function metaSigOf(m) {
-    return [(m.isRead ? 1 : 0), m.createdAt || 0].join('|');
-}
+function metaSigOf(m) { return [(m.isRead ? 1 : 0), m.createdAt || 0].join('|'); }
 
 function buildMetaInner(m) {
     const edited = (!m.deleted && m.editedAt) ? '<span class="msg-edited">modifié</span>' : '';
-    const check = m.fromMe
-        ? `<span class="check ${m.isRead ? '' : 'unread'}">${m.isRead ? '✓✓' : '✓'}</span>`
-        : '';
+    const check = m.fromMe ? `<span class="check ${m.isRead ? '' : 'unread'}">${m.isRead ? '✓✓' : '✓'}</span>` : '';
     return `<span>${formatTime(m.createdAt)}</span>${edited}${check}`;
 }
 
@@ -1173,32 +1242,23 @@ function buildMessageRow(m) {
     row.dataset.msgId = m.id;
 
     let inner = '';
-    if (m.deleted) {
-        inner = `<div class="msg-bubble msg-deleted">Message supprimé</div>`;
-    } else {
+    if (m.deleted) inner = `<div class="msg-bubble msg-deleted">Message supprimé</div>`;
+    else {
         let mediaHtml = '';
-        if (m.mediaId && m.mediaType === 'image') {
-            mediaHtml = `<div class="msg-media-wrap"><img class="msg-media-img" loading="lazy" src="${mediaUrl(m.mediaId)}" data-media-id="${escapeHtml(m.mediaId)}" alt="Photo"></div>`;
-        } else if (m.mediaId && m.mediaType === 'video') {
-            mediaHtml = `<div class="msg-media-wrap"><video class="msg-media-video" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></video></div>`;
-        } else if (m.mediaId && m.mediaType === 'audio') {
-            mediaHtml = `<audio class="msg-audio-player" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></audio>`;
-        }
+        if (m.mediaId && m.mediaType === 'image') mediaHtml = `<div class="msg-media-wrap"><img class="msg-media-img" loading="lazy" src="${mediaUrl(m.mediaId)}" data-media-id="${escapeHtml(m.mediaId)}" alt="Photo"></div>`;
+        else if (m.mediaId && m.mediaType === 'video') mediaHtml = `<div class="msg-media-wrap"><video class="msg-media-video" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></video></div>`;
+        else if (m.mediaId && m.mediaType === 'audio') mediaHtml = `<audio class="msg-audio-player" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></audio>`;
         const textHtml = m.content ? `<span>${escapeHtml(m.content)}</span>` : '';
         inner = `<div class="msg-bubble" data-own="${m.fromMe ? '1' : '0'}" data-msg-id="${escapeHtml(m.id)}" data-has-text="${m.content ? '1' : '0'}">${mediaHtml}${textHtml}</div>`;
     }
 
-    row.innerHTML = `
-        ${inner}
-        <div class="msg-meta">${buildMetaInner(m)}</div>
-    `;
+    row.innerHTML = `${inner}<div class="msg-meta">${buildMetaInner(m)}</div>`;
     return row;
 }
 
 function renderMessages(scrollBottom = false, forceRebuild = false) {
     const area = $('messages-area');
     if (!area || !state.activeChatUser) return;
-
     const chatId = state.activeChatUser.id;
 
     if (forceRebuild || msgRender.chatId !== chatId) {
@@ -1216,79 +1276,44 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
     if (!state.activeMessages.length) {
         if (state.loadingMessages) {
             if (!msgRender.loadingShown) {
-                area.innerHTML = `
-                    <div class="empty-state" style="margin:auto;">
-                        <i class="fa-solid fa-spinner fa-spin"></i>
-                        <p>Chargement des messages...</p>
-                    </div>`;
-                msgRender.loadingShown = true;
-                msgRender.emptyShown = false;
-                msgRender.errorShown = false;
-                msgRender.rows.clear();
+                area.innerHTML = `<div class="empty-state" style="margin:auto;"><i class="fa-solid fa-spinner fa-spin"></i><p>Chargement des messages...</p></div>`;
+                msgRender.loadingShown = true; msgRender.emptyShown = false; msgRender.errorShown = false; msgRender.rows.clear();
             }
             return;
         }
-
         if (state.messagesLoadError) {
             if (!msgRender.errorShown) {
-                area.innerHTML = `
-                    <div class="empty-state" style="margin:auto;">
-                        <i class="fa-solid fa-wifi"></i>
-                        <p>Impossible de charger les messages</p>
-                        <small>Vérifiez votre connexion, nouvelle tentative...</small>
-                    </div>`;
-                msgRender.errorShown = true;
-                msgRender.emptyShown = false;
-                msgRender.loadingShown = false;
-                msgRender.rows.clear();
+                area.innerHTML = `<div class="empty-state" style="margin:auto;"><i class="fa-solid fa-wifi"></i><p>Impossible de charger les messages</p><small>Vérifiez votre connexion, nouvelle tentative...</small></div>`;
+                msgRender.errorShown = true; msgRender.emptyShown = false; msgRender.loadingShown = false; msgRender.rows.clear();
             }
             return;
         }
-
         if (!msgRender.emptyShown) {
-            area.innerHTML = `
-                <div class="empty-state" style="margin:auto;">
-                    <i class="fa-regular fa-comments"></i>
-                    <p>Démarrez la discussion</p>
-                    <small>Envoyez votre premier message</small>
-                </div>`;
-            msgRender.emptyShown = true;
-            msgRender.loadingShown = false;
-            msgRender.errorShown = false;
-            msgRender.rows.clear();
+            area.innerHTML = `<div class="empty-state" style="margin:auto;"><i class="fa-regular fa-comments"></i><p>Démarrez la discussion</p><small>Envoyez votre premier message</small></div>`;
+            msgRender.emptyShown = true; msgRender.loadingShown = false; msgRender.errorShown = false; msgRender.rows.clear();
         }
         return;
     }
 
     if (msgRender.loadingShown || msgRender.emptyShown || msgRender.errorShown || area.querySelector('.empty-state')) {
         area.innerHTML = '';
-        msgRender.loadingShown = false;
-        msgRender.emptyShown = false;
-        msgRender.errorShown = false;
-        msgRender.rows.clear();
+        msgRender.loadingShown = false; msgRender.emptyShown = false; msgRender.errorShown = false; msgRender.rows.clear();
     }
 
     const desiredIds = new Set(state.activeMessages.map((m) => m.id));
-
     for (const [id, info] of Array.from(msgRender.rows.entries())) {
-        if (!desiredIds.has(id)) {
-            info.el.remove();
-            msgRender.rows.delete(id);
-        }
+        if (!desiredIds.has(id)) { info.el.remove(); msgRender.rows.delete(id); }
     }
 
     for (const m of state.activeMessages) {
         const contentSig = contentSigOf(m);
         const metaSig = metaSigOf(m);
         const existing = msgRender.rows.get(m.id);
-
         if (existing) {
             if (existing.contentSig !== contentSig) {
                 const newEl = buildMessageRow(m);
                 existing.el.replaceWith(newEl);
-                existing.el = newEl;
-                existing.contentSig = contentSig;
-                existing.metaSig = metaSig;
+                existing.el = newEl; existing.contentSig = contentSig; existing.metaSig = metaSig;
             } else if (existing.metaSig !== metaSig) {
                 const metaEl = existing.el.querySelector('.msg-meta');
                 if (metaEl) metaEl.innerHTML = buildMetaInner(m);
@@ -1301,33 +1326,23 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
         }
     }
 
-    const domIds = Array.from(area.children)
-        .map((ch) => ch.dataset.msgId)
-        .filter(Boolean);
+    const domIds = Array.from(area.children).map((ch) => ch.dataset.msgId).filter(Boolean);
     const desiredArr = state.activeMessages.map((m) => m.id);
     const orderOk = domIds.length === desiredArr.length && domIds.every((id, i) => id === desiredArr[i]);
-
     if (!orderOk) {
         const frag = document.createDocumentFragment();
         msgRender.rows.clear();
         for (const m of state.activeMessages) {
             const el = buildMessageRow(m);
             frag.appendChild(el);
-            msgRender.rows.set(m.id, {
-                el,
-                contentSig: contentSigOf(m),
-                metaSig: metaSigOf(m)
-            });
+            msgRender.rows.set(m.id, { el, contentSig: contentSigOf(m), metaSig: metaSigOf(m) });
         }
         area.innerHTML = '';
         area.appendChild(frag);
     }
 
-    if (scrollBottom || wasAtBottom) {
-        requestAnimationFrame(() => { area.scrollTop = area.scrollHeight; });
-    } else {
-        area.scrollTop = prevScrollTop;
-    }
+    if (scrollBottom || wasAtBottom) requestAnimationFrame(() => { area.scrollTop = area.scrollHeight; });
+    else area.scrollTop = prevScrollTop;
 }
 
 function setupMessageClickDelegate() {
@@ -1336,11 +1351,7 @@ function setupMessageClickDelegate() {
     area._zcDelegated = true;
     area.addEventListener('click', (e) => {
         const imgEl = e.target.closest('.msg-media-img');
-        if (imgEl) {
-            e.stopPropagation();
-            openImageEditor(imgEl.dataset.mediaId);
-            return;
-        }
+        if (imgEl) { e.stopPropagation(); openImageEditor(imgEl.dataset.mediaId); return; }
         const bubble = e.target.closest('.msg-bubble');
         if (!bubble) return;
         if (bubble.dataset.own !== '1') return;
@@ -1366,23 +1377,14 @@ async function sendMessage() {
     const input = $('message-input');
     const content = input.value.trim();
     if (!content || !state.activeChatUser) return;
-
     const btn = $('btn-send');
     btn.disabled = true;
     try {
-        const res = await api('/messages', {
-            method: 'POST',
-            body: { toUserId: state.activeChatUser.id, content }
-        });
+        const res = await api('/messages', { method: 'POST', body: { toUserId: state.activeChatUser.id, content } });
         input.value = '';
         input.style.height = '42px';
-        if (res && res.message) {
-            mergeLocalMessage(res.message);
-            renderMessages(true);
-            loadMessages(false);
-        } else {
-            loadMessages(true);
-        }
+        if (res && res.message) { mergeLocalMessage(res.message); renderMessages(true); loadMessages(false); }
+        else loadMessages(true);
     } catch (err) {
         showToast(err.message || "Impossible d'envoyer le message", 'error');
     } finally {
@@ -1467,9 +1469,7 @@ $('btn-msg-delete').addEventListener('click', async () => {
 
 document.addEventListener('click', (e) => {
     const menu = $('msg-action-menu');
-    if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('.msg-bubble')) {
-        hideMsgActionMenu();
-    }
+    if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('.msg-bubble')) hideMsgActionMenu();
 });
 
 // ============================================================
@@ -1500,24 +1500,16 @@ async function compressImageFile(file, maxDim = 900, quality = 0.72, maxBinaryBy
     let scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     let w = Math.max(1, Math.round(img.width * scale));
     let h = Math.max(1, Math.round(img.height * scale));
-
     const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0, w, h);
-
     let q = quality;
     let out = canvas.toDataURL('image/jpeg', q);
-    while (out.length * 3 / 4 > maxBinaryBytes && q > 0.35) {
-        q -= 0.08;
-        out = canvas.toDataURL('image/jpeg', q);
-    }
+    while (out.length * 3 / 4 > maxBinaryBytes && q > 0.35) { q -= 0.08; out = canvas.toDataURL('image/jpeg', q); }
     while (out.length * 3 / 4 > maxBinaryBytes && w > 200) {
-        w = Math.round(w * 0.8);
-        h = Math.round(h * 0.8);
-        canvas.width = w;
-        canvas.height = h;
+        w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+        canvas.width = w; canvas.height = h;
         ctx.drawImage(img, 0, 0, w, h);
         out = canvas.toDataURL('image/jpeg', 0.6);
     }
@@ -1534,13 +1526,9 @@ async function compressCanvasToDataUrl(sourceCanvas, maxDim = 1400, quality = 0.
         c.getContext('2d').drawImage(cvs, 0, 0, c.width, c.height);
         cvs = c;
     }
-
     let q = quality;
     let out = cvs.toDataURL('image/jpeg', q);
-    while (out.length * 3 / 4 > maxBinaryBytes && q > 0.35) {
-        q -= 0.08;
-        out = cvs.toDataURL('image/jpeg', q);
-    }
+    while (out.length * 3 / 4 > maxBinaryBytes && q > 0.35) { q -= 0.08; out = cvs.toDataURL('image/jpeg', q); }
     while (out.length * 3 / 4 > maxBinaryBytes && cvs.width > 200) {
         const c = document.createElement('canvas');
         c.width = Math.round(cvs.width * 0.8);
@@ -1553,21 +1541,15 @@ async function compressCanvasToDataUrl(sourceCanvas, maxDim = 1400, quality = 0.
 }
 
 async function uploadMedia(kind, dataUrl, mime) {
-    return api('/media', {
-        method: 'POST',
-        body: { kind, data: dataUrl, mime }
-    });
+    return api('/media', { method: 'POST', body: { kind, data: dataUrl, mime } });
 }
 
 async function uploadVideoChunked(file) {
-    if (file.size > MAX_VIDEO_BYTES) {
-        throw new Error('Vidéo trop volumineuse (max 20 Mo).');
-    }
+    if (file.size > MAX_VIDEO_BYTES) throw new Error('Vidéo trop volumineuse (max 20 Mo).');
     const mime = file.type || 'video/mp4';
     const totalSize = file.size;
     const totalChunks = Math.max(1, Math.ceil(totalSize / CHUNK_BYTES));
     let mediaId = null;
-
     for (let i = 0; i < totalChunks; i++) {
         const start = i * CHUNK_BYTES;
         const end = Math.min(totalSize, start + CHUNK_BYTES);
@@ -1575,17 +1557,8 @@ async function uploadVideoChunked(file) {
         const dataUrl = await fileToDataURL(blob);
         const comma = dataUrl.indexOf(',');
         const base64 = comma !== -1 ? dataUrl.slice(comma + 1) : dataUrl;
-
-        const body = {
-            kind: 'video',
-            chunkIndex: i,
-            totalChunks,
-            mime,
-            totalSize,
-            data: base64
-        };
+        const body = { kind: 'video', chunkIndex: i, totalChunks, mime, totalSize, data: base64 };
         if (mediaId) body.mediaId = mediaId;
-
         const res = await api('/media', { method: 'POST', body });
         if (i === 0) mediaId = res.id;
     }
@@ -1596,12 +1569,7 @@ async function sendMediaMessageTo(targetUserId, mediaId, mediaMeta = null, conte
     if (!targetUserId) return null;
     const res = await api('/messages', {
         method: 'POST',
-        body: {
-            toUserId: targetUserId,
-            content,
-            mediaId,
-            mediaMeta
-        }
+        body: { toUserId: targetUserId, content, mediaId, mediaMeta }
     });
     if (res && res.message && state.activeChatUser && state.activeChatUser.id === targetUserId) {
         mergeLocalMessage(res.message);
@@ -1622,15 +1590,12 @@ $('btn-attach-media').addEventListener('click', () => {
 $('input-media-file').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !state.activeChatUser) return;
-
     const targetId = state.activeChatUser.id;
     const name = file.name || '';
     const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
     const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(name);
-
     state.uploadingMedia = true;
     $('btn-attach-media').disabled = true;
-
     try {
         if (isImage) {
             if (file.size > 15 * 1024 * 1024) { showToast('Image trop lourde (max 15 Mo)', 'error'); return; }
@@ -1681,14 +1646,12 @@ async function startVoiceRecording() {
         state.recSeconds = 0;
         state.recCancelled = false;
         state.voiceTargetId = state.activeChatUser.id;
-
         const mime = pickAudioMime();
         const opts = { audioBitsPerSecond: 32000 };
         if (mime) opts.mimeType = mime;
         const rec = new MediaRecorder(stream, opts);
         state.recorder = rec;
         const chunks = [];
-
         rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
         rec.onstop = async () => {
             clearInterval(state.recTimer);
@@ -1700,14 +1663,9 @@ async function startVoiceRecording() {
             state.recorder = null;
             $('voice-rec-bar').classList.add('hidden');
             $('chat-input-bar').classList.remove('hidden');
-
             if (wasCancelled || !chunks.length) return;
-
             const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-            if (blob.size > MAX_MEDIA_BYTES) {
-                showToast('Vocal trop long. Réessayez avec un message plus court.', 'error');
-                return;
-            }
+            if (blob.size > MAX_MEDIA_BYTES) { showToast('Vocal trop long. Réessayez avec un message plus court.', 'error'); return; }
             try {
                 const dataUrl = await fileToDataURL(blob);
                 const up = await uploadMedia('audio', dataUrl, blob.type || 'audio/webm');
@@ -1717,18 +1675,14 @@ async function startVoiceRecording() {
                 showToast(err.message || "Impossible d'envoyer le vocal", 'error');
             }
         };
-
         rec.start();
         $('chat-input-bar').classList.add('hidden');
         $('voice-rec-bar').classList.remove('hidden');
         $('voice-rec-timer').textContent = '0:00';
-
         state.recTimer = setInterval(() => {
             state.recSeconds++;
             $('voice-rec-timer').textContent = formatDuration(state.recSeconds);
-            if (state.recSeconds >= 25) {
-                $('btn-voice-stop').click();
-            }
+            if (state.recSeconds >= 25) $('btn-voice-stop').click();
         }, 1000);
     } catch (err) {
         showToast("Micro inaccessible. Autorisez l'accès au microphone.", 'error');
@@ -1813,11 +1767,9 @@ async function restoreEditorSnapshot(snap) {
     try {
         const baseImg = await loadImage(snap.base);
         const annImg = snap.annot ? await loadImage(snap.annot) : null;
-
         imgEditor.baseCanvas.width = snap.w;
         imgEditor.baseCanvas.height = snap.h;
         imgEditor.baseCanvas.getContext('2d').drawImage(baseImg, 0, 0, snap.w, snap.h);
-
         imgEditor.annotCanvas.width = snap.w;
         imgEditor.annotCanvas.height = snap.h;
         imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
@@ -1825,10 +1777,8 @@ async function restoreEditorSnapshot(snap) {
             imgEditor.annotCtx.clearRect(0, 0, snap.w, snap.h);
             imgEditor.annotCtx.drawImage(annImg, 0, 0, snap.w, snap.h);
         }
-
         const v = imgEditor.viewCanvas;
-        v.width = snap.w;
-        v.height = snap.h;
+        v.width = snap.w; v.height = snap.h;
         imgEditor.viewCtx = v.getContext('2d');
         composeEditor();
     } catch (err) {
@@ -1846,20 +1796,14 @@ function resetEditorImage() {
     if (!imgEditor.sourceImage) return;
     const w = imgEditor.initialW;
     const h = imgEditor.initialH;
-    imgEditor.baseCanvas.width = w;
-    imgEditor.baseCanvas.height = h;
+    imgEditor.baseCanvas.width = w; imgEditor.baseCanvas.height = h;
     imgEditor.baseCanvas.getContext('2d').clearRect(0, 0, w, h);
     imgEditor.baseCanvas.getContext('2d').drawImage(imgEditor.sourceImage, 0, 0, w, h);
-
-    imgEditor.annotCanvas.width = w;
-    imgEditor.annotCanvas.height = h;
+    imgEditor.annotCanvas.width = w; imgEditor.annotCanvas.height = h;
     imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
-
     const v = imgEditor.viewCanvas;
-    v.width = w;
-    v.height = h;
+    v.width = w; v.height = h;
     imgEditor.viewCtx = v.getContext('2d');
-
     imgEditor.undoStack = [];
     imgEditor.cropRect = null;
     imgEditor.cropStart = null;
@@ -1887,7 +1831,6 @@ function editorPointerDown(e) {
     if (!imgEditor.baseCanvas || !imgEditor.open) return;
     e.preventDefault();
     const p = getEditorPoint(e);
-
     if (imgEditor.tool === 'crop') {
         pushEditorUndo();
         imgEditor.drawing = true;
@@ -1897,11 +1840,9 @@ function editorPointerDown(e) {
         composeEditor();
         return;
     }
-
     pushEditorUndo();
     imgEditor.drawing = true;
     imgEditor.lastPoint = p;
-
     const ctx = imgEditor.annotCtx;
     if (!ctx) return;
     ctx.save();
@@ -1923,7 +1864,6 @@ function editorPointerMove(e) {
     if (!imgEditor.drawing || !imgEditor.open) return;
     e.preventDefault();
     const p = getEditorPoint(e);
-
     if (imgEditor.tool === 'crop' && imgEditor.cropStart) {
         const x = Math.min(imgEditor.cropStart.x, p.x);
         const y = Math.min(imgEditor.cropStart.y, p.y);
@@ -1933,7 +1873,6 @@ function editorPointerMove(e) {
         composeEditor();
         return;
     }
-
     const ctx = imgEditor.annotCtx;
     if (!ctx || !imgEditor.lastPoint) return;
     ctx.save();
@@ -1948,7 +1887,6 @@ function editorPointerMove(e) {
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
     ctx.restore();
-
     imgEditor.lastPoint = p;
     composeEditor();
 }
@@ -1957,98 +1895,73 @@ function editorPointerUp(e) {
     if (!imgEditor.drawing || !imgEditor.open) return;
     imgEditor.drawing = false;
     try { imgEditor.viewCanvas.releasePointerCapture(e.pointerId); } catch {}
-
     if (imgEditor.tool === 'crop' && imgEditor.cropStart) {
         const r = imgEditor.cropRect;
         imgEditor.cropStart = null;
         imgEditor.cropRect = null;
-
         const v = imgEditor.viewCanvas;
         if (r && r.w >= 20 && r.h >= 20) {
             const x = Math.max(0, Math.round(r.x));
             const y = Math.max(0, Math.round(r.y));
             const w = Math.min(v.width - x, Math.round(r.w));
             const h = Math.min(v.height - y, Math.round(r.h));
-
             if (w > 10 && h > 10) {
                 composeEditor(false);
                 const cropped = document.createElement('canvas');
-                cropped.width = w;
-                cropped.height = h;
+                cropped.width = w; cropped.height = h;
                 cropped.getContext('2d').drawImage(v, x, y, w, h, 0, 0, w, h);
-
-                imgEditor.baseCanvas.width = w;
-                imgEditor.baseCanvas.height = h;
+                imgEditor.baseCanvas.width = w; imgEditor.baseCanvas.height = h;
                 imgEditor.baseCanvas.getContext('2d').clearRect(0, 0, w, h);
                 imgEditor.baseCanvas.getContext('2d').drawImage(cropped, 0, 0);
-
-                imgEditor.annotCanvas.width = w;
-                imgEditor.annotCanvas.height = h;
+                imgEditor.annotCanvas.width = w; imgEditor.annotCanvas.height = h;
                 imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
-
-                v.width = w;
-                v.height = h;
+                v.width = w; v.height = h;
                 imgEditor.viewCtx = v.getContext('2d');
                 composeEditor();
-            } else {
-                composeEditor();
-            }
-        } else {
-            composeEditor();
-        }
+            } else composeEditor();
+        } else composeEditor();
         return;
     }
-
     imgEditor.lastPoint = null;
 }
 
 async function openImageEditor(mediaId) {
     if (!mediaId) return;
     if (!state.activeChatUser) return;
-
     imgEditor.mediaId = mediaId;
     imgEditor.targetUserId = state.activeChatUser.id;
     imgEditor.open = true;
-
     $('img-editor-title').textContent = 'Modifier l’image';
     $('img-editor-send-label').textContent = 'Envoyer';
     $('image-editor-modal').classList.remove('hidden');
     pushNav('image-editor');
-
     try {
         const img = await loadImage(mediaUrl(mediaId));
         const maxDim = 1400;
         const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
         const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
         const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
-
         imgEditor.sourceImage = img;
         imgEditor.initialW = w;
         imgEditor.initialH = h;
-
         imgEditor.baseCanvas = document.createElement('canvas');
         imgEditor.baseCanvas.width = w;
         imgEditor.baseCanvas.height = h;
         imgEditor.baseCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
-
         imgEditor.annotCanvas = document.createElement('canvas');
         imgEditor.annotCanvas.width = w;
         imgEditor.annotCanvas.height = h;
         imgEditor.annotCtx = imgEditor.annotCanvas.getContext('2d');
-
         const v = $('img-editor-canvas');
-        v.width = w;
-        v.height = h;
+        v.width = w; v.height = h;
         imgEditor.viewCanvas = v;
         imgEditor.viewCtx = v.getContext('2d');
-
         imgEditor.undoStack = [];
         imgEditor.cropRect = null;
         imgEditor.cropStart = null;
         imgEditor.drawing = false;
         imgEditor.lastPoint = null;
         imgEditor.color = $('editor-color') ? $('editor-color').value : '#ef4444';
-
         setEditorTool('pen');
         composeEditor();
     } catch (err) {
@@ -2070,11 +1983,8 @@ function closeImageEditorUi() {
 }
 
 function requestCloseImageEditor() {
-    if (history.state && history.state.zc === 'image-editor') {
-        history.back();
-    } else {
-        closeImageEditorUi();
-    }
+    if (history.state && history.state.zc === 'image-editor') history.back();
+    else closeImageEditorUi();
 }
 
 async function sendEditedImage() {
@@ -2082,7 +1992,6 @@ async function sendEditedImage() {
     if (!targetId) { showToast('Aucune discussion active', 'error'); return; }
     const v = imgEditor.viewCanvas;
     if (!v) return;
-
     const btn = $('btn-img-editor-send');
     btn.disabled = true;
     try {
@@ -2110,28 +2019,50 @@ function setupImageEditorEvents() {
     canvas.addEventListener('pointerup', editorPointerUp);
     canvas.addEventListener('pointercancel', editorPointerUp);
     canvas.addEventListener('pointerleave', () => {
-        if (imgEditor.drawing && imgEditor.tool !== 'crop') {
-            imgEditor.lastPoint = null;
-        }
+        if (imgEditor.drawing && imgEditor.tool !== 'crop') imgEditor.lastPoint = null;
     });
-
     $('btn-img-editor-close').addEventListener('click', requestCloseImageEditor);
     $('btn-img-editor-cancel').addEventListener('click', requestCloseImageEditor);
     $('btn-img-editor-undo').addEventListener('click', undoEditor);
     $('btn-img-editor-send').addEventListener('click', sendEditedImage);
-
     document.querySelectorAll('.editor-tool[data-tool]').forEach((btn) => {
         btn.addEventListener('click', () => setEditorTool(btn.dataset.tool));
     });
-
-    $('editor-color').addEventListener('input', (e) => {
-        imgEditor.color = e.target.value;
-    });
+    $('editor-color').addEventListener('input', (e) => { imgEditor.color = e.target.value; });
 }
 
 // ============================================================
-// PROFIL DE L'AUTRE (STYLE WHATSAPP)
+// PROFIL DE L'AUTRE (LECTURE SEULE)
 // ============================================================
+function renderPublicProfileFields(user) {
+    const container = $('profile-modal-fields');
+    if (!container) return;
+    const p = (user && user.profile && typeof user.profile === 'object') ? user.profile : {};
+    const rows = [];
+    const push = (icon, label, val) => {
+        if (val === undefined || val === null || String(val).trim() === '') return;
+        rows.push(`
+            <div class="profile-public-row">
+                <div class="profile-public-icon"><i class="fa-solid ${icon}"></i></div>
+                <div class="profile-public-text">
+                    <span>${escapeHtml(label)}</span>
+                    <strong>${escapeHtml(String(val))}</strong>
+                </div>
+            </div>
+        `);
+    };
+    push('fa-quote-left', 'Bio', p.bio);
+    push('fa-location-dot', 'Localisation', p.location);
+    push('fa-globe', 'Pays', p.country);
+    push('fa-cake-candles', 'Âge', p.age);
+    push('fa-venus-mars', 'Genre', p.gender);
+    push('fa-briefcase', 'Profession', p.profession);
+    push('fa-envelope', 'Email', p.email);
+    push('fa-calendar-days', 'Disponibilité', p.availability);
+    push('fa-link', 'Site web', p.website);
+    container.innerHTML = rows.join('');
+}
+
 function openProfileUi() {
     const u = state.activeChatUser;
     if (!u) return;
@@ -2142,20 +2073,16 @@ function openProfileUi() {
     $('profile-modal-status').textContent = isOnline(u.lastSeen)
         ? 'En ligne'
         : (u.lastSeen ? 'Vu ' + formatTime(u.lastSeen) : 'Hors ligne');
+    renderPublicProfileFields(u);
     $('profile-modal').classList.remove('hidden');
     pushNav('profile');
 }
 
-function closeProfileUi() {
-    $('profile-modal').classList.add('hidden');
-}
+function closeProfileUi() { $('profile-modal').classList.add('hidden'); }
 
 function requestCloseProfile() {
-    if (history.state && history.state.zc === 'profile') {
-        history.back();
-    } else {
-        closeProfileUi();
-    }
+    if (history.state && history.state.zc === 'profile') history.back();
+    else closeProfileUi();
 }
 
 $('chat-header-clickable').addEventListener('click', openProfileUi);
@@ -2184,16 +2111,15 @@ $('btn-profile-message')?.addEventListener('click', () => {
 });
 
 // ============================================================
-// PARAMÈTRES / PROFIL
+// PARAMÈTRES (cartes + crayon)
 // ============================================================
 function openSettings() {
     const u = state.user;
     if (!u) return;
     hideTopMenu();
-    $('set-firstname').value = u.firstName || '';
-    $('set-lastname').value = u.lastName || '';
-    $('set-phone').value = u.phone || '';
-    $('set-chat-bg').value = (u.chatBg && /^#[0-9a-fA-F]{6}$/.test(u.chatBg)) ? u.chatBg : '#070b14';
+    document.querySelectorAll('.set-editor').forEach((e) => e.classList.add('hidden'));
+    document.querySelectorAll('.set-value').forEach((e) => e.classList.remove('hidden'));
+    updateSettingsValues();
     applyTheme(u.theme);
     renderSettingsMedia();
     $('settings-feedback').classList.add('hidden');
@@ -2203,16 +2129,11 @@ function openSettings() {
     updateInstallUi();
 }
 
-function closeSettingsUi() {
-    $('settings-screen').classList.add('hidden');
-}
+function closeSettingsUi() { $('settings-screen').classList.add('hidden'); }
 
 function requestCloseSettings() {
-    if (history.state && history.state.zc === 'settings') {
-        history.back();
-    } else {
-        closeSettingsUi();
-    }
+    if (history.state && history.state.zc === 'settings') history.back();
+    else closeSettingsUi();
 }
 
 $('btn-open-settings').addEventListener('click', openSettings);
@@ -2222,28 +2143,9 @@ $('settings-screen').addEventListener('click', (e) => {
     if (e.target === $('settings-screen')) requestCloseSettings();
 });
 
-$('btn-save-profile').addEventListener('click', async () => {
-    const btn = $('btn-save-profile');
-    btn.disabled = true;
-    try {
-        const firstName = $('set-firstname').value.trim();
-        const lastName = $('set-lastname').value.trim();
-        const phone = $('set-phone').value.trim();
-        const data = await api('/me', {
-            method: 'PATCH',
-            body: { firstName, lastName, phone }
-        });
-        state.user = data.user;
-        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        showHomeScreen();
-        showSettingsFeedback('Profil mis à jour');
-    } catch (err) {
-        showSettingsFeedback(err.message || 'Erreur sauvegarde', true);
-    } finally {
-        btn.disabled = false;
-    }
-});
-
+// ============================================================
+// MÉDIAS DANS PARAMÈTRES (avatars / backgrounds)
+// ============================================================
 function renderSettingsMedia() {
     const u = state.user;
     if (!u) return;
@@ -2251,36 +2153,36 @@ function renderSettingsMedia() {
     const backgrounds = Array.isArray(u.backgrounds) ? u.backgrounds : [];
 
     const avList = $('avatars-list');
-    if (!avatars.length) {
-        avList.innerHTML = `<div class="media-empty">Aucune photo de profil pour le moment.</div>`;
-    } else {
-        avList.innerHTML = avatars.map((id) => `
-            <div class="media-item ${u.avatarMediaId === id ? 'selected' : ''}" data-media-id="${escapeHtml(id)}" data-kind="avatar">
-                <img src="${mediaUrl(id)}" alt="Photo de profil">
-                ${u.avatarMediaId === id ? '<span class="media-active-tag">Actif</span>' : ''}
-                <button class="media-delete" data-action="delete" type="button" title="Supprimer">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-        `).join('');
+    if (avList) {
+        if (!avatars.length) avList.innerHTML = `<div class="media-empty">Aucune photo de profil pour le moment.</div>`;
+        else {
+            avList.innerHTML = avatars.map((id) => `
+                <div class="media-item ${u.avatarMediaId === id ? 'selected' : ''}" data-media-id="${escapeHtml(id)}" data-kind="avatar">
+                    <img src="${mediaUrl(id)}" alt="Photo de profil">
+                    ${u.avatarMediaId === id ? '<span class="media-active-tag">Actif</span>' : ''}
+                    <button class="media-delete" data-action="delete" type="button" title="Supprimer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>`).join('');
+        }
     }
 
     const bgList = $('backgrounds-list');
-    if (!backgrounds.length) {
-        bgList.innerHTML = `<div class="media-empty">Aucun fond d'écran pour le moment.</div>`;
-    } else {
-        bgList.innerHTML = backgrounds.map((id) => `
-            <div class="media-item ${state.chatBgImageId === id ? 'selected' : ''}" data-media-id="${escapeHtml(id)}" data-kind="background">
-                <img src="${mediaUrl(id)}" alt="Fond d'écran">
-                ${state.chatBgImageId === id ? '<span class="media-active-tag">Actif</span>' : ''}
-                <button class="media-delete" data-action="delete" type="button" title="Supprimer">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-        `).join('');
+    if (bgList) {
+        if (!backgrounds.length) bgList.innerHTML = `<div class="media-empty">Aucun fond d'écran pour le moment.</div>`;
+        else {
+            bgList.innerHTML = backgrounds.map((id) => `
+                <div class="media-item ${state.chatBgImageId === id ? 'selected' : ''}" data-media-id="${escapeHtml(id)}" data-kind="background">
+                    <img src="${mediaUrl(id)}" alt="Fond d'écran">
+                    ${state.chatBgImageId === id ? '<span class="media-active-tag">Actif</span>' : ''}
+                    <button class="media-delete" data-action="delete" type="button" title="Supprimer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>`).join('');
+        }
     }
 
-    avList.querySelectorAll('.media-item').forEach((el) => {
+    avList?.querySelectorAll('.media-item').forEach((el) => {
         const id = el.dataset.mediaId;
         el.addEventListener('click', async (e) => {
             if (e.target.closest('[data-action="delete"]')) return;
@@ -2289,7 +2191,7 @@ function renderSettingsMedia() {
                 state.user = data.user;
                 localStorage.setItem(USER_KEY, JSON.stringify(data.user));
                 renderSettingsMedia();
-                showHomeScreen();
+                refreshUserUi();
                 showSettingsFeedback('Photo de profil active');
             } catch (err) {
                 showSettingsFeedback(err.message || 'Erreur', true);
@@ -2301,7 +2203,7 @@ function renderSettingsMedia() {
         });
     });
 
-    bgList.querySelectorAll('.media-item').forEach((el) => {
+    bgList?.querySelectorAll('.media-item').forEach((el) => {
         const id = el.dataset.mediaId;
         el.addEventListener('click', (e) => {
             if (e.target.closest('[data-action="delete"]')) return;
@@ -2337,7 +2239,7 @@ async function deleteMedia(id) {
         }
         applyChatBg();
         renderSettingsMedia();
-        showHomeScreen();
+        refreshUserUi();
         showSettingsFeedback('Image supprimée');
     } catch (err) {
         showSettingsFeedback(err.message || 'Erreur suppression', true);
@@ -2346,10 +2248,7 @@ async function deleteMedia(id) {
 
 $('btn-add-avatar').addEventListener('click', () => {
     const avatars = Array.isArray(state.user?.avatars) ? state.user.avatars : [];
-    if (avatars.length >= MAX_AVATARS) {
-        showSettingsFeedback(`Maximum ${MAX_AVATARS} photos de profil`, true);
-        return;
-    }
+    if (avatars.length >= MAX_AVATARS) { showSettingsFeedback(`Maximum ${MAX_AVATARS} photos de profil`, true); return; }
     $('input-avatar-file').value = '';
     $('input-avatar-file').click();
 });
@@ -2363,14 +2262,11 @@ $('input-avatar-file').addEventListener('change', async (e) => {
         const up = await uploadMedia('avatar', dataUrl, 'image/jpeg');
         const current = Array.isArray(state.user.avatars) ? state.user.avatars.slice() : [];
         current.push(up.id);
-        const data = await api('/me', {
-            method: 'PATCH',
-            body: { avatars: current, avatarMediaId: up.id }
-        });
+        const data = await api('/me', { method: 'PATCH', body: { avatars: current, avatarMediaId: up.id } });
         state.user = data.user;
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
         renderSettingsMedia();
-        showHomeScreen();
+        refreshUserUi();
         showSettingsFeedback('Photo de profil ajoutée');
     } catch (err) {
         showSettingsFeedback(err.message || 'Impossible d\'ajouter la photo', true);
@@ -2379,10 +2275,7 @@ $('input-avatar-file').addEventListener('change', async (e) => {
 
 $('btn-add-bg').addEventListener('click', () => {
     const bgs = Array.isArray(state.user?.backgrounds) ? state.user.backgrounds : [];
-    if (bgs.length >= MAX_BACKGROUNDS) {
-        showSettingsFeedback(`Maximum ${MAX_BACKGROUNDS} fonds d'écran`, true);
-        return;
-    }
+    if (bgs.length >= MAX_BACKGROUNDS) { showSettingsFeedback(`Maximum ${MAX_BACKGROUNDS} fonds d'écran`, true); return; }
     $('input-bg-file').value = '';
     $('input-bg-file').click();
 });
@@ -2396,66 +2289,14 @@ $('input-bg-file').addEventListener('change', async (e) => {
         const up = await uploadMedia('background', dataUrl, 'image/jpeg');
         const current = Array.isArray(state.user.backgrounds) ? state.user.backgrounds.slice() : [];
         current.unshift(up.id);
-        const data = await api('/me', {
-            method: 'PATCH',
-            body: { backgrounds: current }
-        });
+        const data = await api('/me', { method: 'PATCH', body: { backgrounds: current } });
         state.user = data.user;
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
         renderSettingsMedia();
-        showHomeScreen();
+        refreshUserUi();
         showSettingsFeedback('Fond d\'écran ajouté');
     } catch (err) {
         showSettingsFeedback(err.message || 'Impossible d\'ajouter le fond', true);
-    }
-});
-
-document.querySelectorAll('.theme-option').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-        const theme = btn.dataset.theme;
-        applyTheme(theme);
-        try {
-            const data = await api('/me', { method: 'PATCH', body: { theme } });
-            state.user = data.user;
-            localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-            updateProfileTabUi();
-            showSettingsFeedback('Thème mis à jour');
-        } catch (err) {
-            showSettingsFeedback(err.message || 'Erreur thème', true);
-        }
-    });
-});
-
-let bgColorDebounce = null;
-$('set-chat-bg').addEventListener('input', (e) => {
-    const val = e.target.value;
-    clearTimeout(bgColorDebounce);
-    bgColorDebounce = setTimeout(async () => {
-        try {
-            const data = await api('/me', { method: 'PATCH', body: { chatBg: val } });
-            state.user = data.user;
-            localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-            applyChatBg();
-        } catch (err) {
-            showSettingsFeedback(err.message || 'Erreur couleur', true);
-        }
-    }, 400);
-});
-
-$('btn-chat-bg-reset').addEventListener('click', async () => {
-    try {
-        const data = await api('/me', { method: 'PATCH', body: { chatBg: 'default' } });
-        state.user = data.user;
-        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-        state.chatBgImageId = null;
-        localStorage.removeItem(CHAT_BG_IMG_KEY);
-        $('set-chat-bg').value = '#070b14';
-        applyChatBg();
-        renderSettingsMedia();
-        updateProfileTabUi();
-        showSettingsFeedback('Fond d\'écran réinitialisé');
-    } catch (err) {
-        showSettingsFeedback(err.message || 'Erreur réinitialisation', true);
     }
 });
 
@@ -2466,9 +2307,7 @@ function isStandaloneMode() {
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 }
 
-function hideInstallBanner() {
-    $('install-banner')?.classList.add('hidden');
-}
+function hideInstallBanner() { $('install-banner')?.classList.add('hidden'); }
 
 function showInstallBanner() {
     if (isStandaloneMode() || isNativeAndroidApp()) { hideInstallBanner(); return; }
@@ -2477,38 +2316,28 @@ function showInstallBanner() {
 }
 
 function updateInstallBannerVisibility() {
-    if (isStandaloneMode() || isNativeAndroidApp()) {
-        hideInstallBanner();
-    } else {
-        showInstallBanner();
-    }
+    if (isStandaloneMode() || isNativeAndroidApp()) hideInstallBanner();
+    else showInstallBanner();
 }
 
 function updateInstallUi() {
     const statusEl = $('install-status');
     const btn = $('btn-install-app');
     if (!statusEl || !btn) return;
-
     if (isNativeAndroidApp()) {
         statusEl.textContent = "ZenoChat fonctionne comme une application Android native.";
         btn.classList.add('hidden');
         return;
     }
-
     if (isStandaloneMode()) {
         statusEl.textContent = "ZenoChat est installé et fonctionne comme une application.";
         btn.classList.add('hidden');
         return;
     }
-
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
-    if (state.deferredInstallPrompt) {
-        statusEl.textContent = "Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application.";
-    } else if (isIOS) {
-        statusEl.textContent = "Sur iPhone : touchez Partager (icône en bas) puis « Sur l’écran d’accueil ».";
-    } else {
-        statusEl.textContent = "Utilisez le menu du navigateur → « Installer l’application » (ou « Ajouter à l’écran d’accueil »).";
-    }
+    if (state.deferredInstallPrompt) statusEl.textContent = "Installez ZenoChat sur votre téléphone pour l’utiliser comme une vraie application.";
+    else if (isIOS) statusEl.textContent = "Sur iPhone : touchez Partager (icône en bas) puis « Sur l’écran d’accueil ».";
+    else statusEl.textContent = "Utilisez le menu du navigateur → « Installer l’application » (ou « Ajouter à l’écran d’accueil »).";
     btn.classList.remove('hidden');
 }
 
@@ -2517,9 +2346,7 @@ async function promptInstall() {
         try {
             state.deferredInstallPrompt.prompt();
             const choice = await state.deferredInstallPrompt.userChoice;
-            if (choice && choice.outcome === 'accepted') {
-                showToast('Installation lancée...', 'success');
-            }
+            if (choice && choice.outcome === 'accepted') showToast('Installation lancée...', 'success');
             state.deferredInstallPrompt = null;
             updateInstallUi();
             updateInstallBannerVisibility();
@@ -2529,11 +2356,7 @@ async function promptInstall() {
         }
     } else {
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
-        if (isIOS) {
-            showToast("Partager → « Sur l'écran d'accueil »", 'info');
-        } else {
-            showToast("Menu du navigateur → « Installer l'application »", 'info');
-        }
+        showToast(isIOS ? "Partager → « Sur l'écran d'accueil »" : "Menu du navigateur → « Installer l'application »", 'info');
     }
 }
 
@@ -2544,7 +2367,6 @@ function setupInstallUi() {
         updateInstallUi();
         updateInstallBannerVisibility();
     });
-
     window.addEventListener('appinstalled', () => {
         state.deferredInstallPrompt = null;
         hideInstallBanner();
@@ -2553,16 +2375,12 @@ function setupInstallUi() {
         showToast('ZenoChat installé !', 'success');
         setTimeout(() => { tryAutoEnablePush(); }, 400);
     });
-
     const btnBanner = $('btn-install-banner');
     if (btnBanner) btnBanner.addEventListener('click', promptInstall);
-
     const btnDismiss = $('btn-install-dismiss');
     if (btnDismiss) btnDismiss.classList.add('hidden');
-
     const btnInstall = $('btn-install-app');
     if (btnInstall) btnInstall.addEventListener('click', promptInstall);
-
     updateInstallUi();
     updateInstallBannerVisibility();
 }
@@ -2622,9 +2440,7 @@ async function updatePushUi() {
 
     const reg = await ensureServiceWorker();
     let sub = null;
-    if (reg) {
-        try { sub = await reg.pushManager.getSubscription(); } catch {}
-    }
+    if (reg) { try { sub = await reg.pushManager.getSubscription(); } catch {} }
 
     if (sub) {
         statusEl.textContent = "Notifications activées sur cet appareil.";
@@ -2654,33 +2470,17 @@ async function enablePushNotifications(silent = false) {
             updatePushUi();
             return false;
         }
-
         const reg = await ensureServiceWorker();
-        if (!reg) {
-            if (!silent) showSettingsFeedback("Service Worker indisponible", true);
-            return false;
-        }
-
+        if (!reg) { if (!silent) showSettingsFeedback("Service Worker indisponible", true); return false; }
         const keyData = await api('/push/key');
         if (!keyData || !keyData.publicKey) {
             if (!silent) showSettingsFeedback("Clé de notification indisponible", true);
             return false;
         }
-
         const applicationServerKey = urlBase64ToUint8Array(keyData.publicKey);
         let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-            sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey
-            });
-        }
-
-        await api('/push/subscribe', {
-            method: 'POST',
-            body: { subscription: sub.toJSON() }
-        });
-
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+        await api('/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
         if (!silent) showSettingsFeedback('Notifications activées');
         updatePushUi();
         return true;
@@ -2700,10 +2500,7 @@ async function disablePushNotifications() {
         if (sub) {
             const endpoint = sub.endpoint;
             await sub.unsubscribe();
-            await api('/push/unsubscribe', {
-                method: 'POST',
-                body: { endpoint }
-            });
+            await api('/push/unsubscribe', { method: 'POST', body: { endpoint } });
         }
         showSettingsFeedback('Notifications désactivées');
         updatePushUi();
@@ -2717,10 +2514,8 @@ async function tryAutoEnablePush() {
         if (!state.token || !state.user) return;
         if (window.AndroidBridge) return;
         if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-
         const reg = await ensureServiceWorker();
         if (!reg) return;
-
         if (Notification.permission === 'granted') {
             let sub = await reg.pushManager.getSubscription();
             if (!sub) {
@@ -2735,15 +2530,12 @@ async function tryAutoEnablePush() {
             updatePushUi();
             return;
         }
-
         if (Notification.permission === 'default') {
             if (localStorage.getItem(AUTO_PUSH_TRIED_KEY) === '1') return;
             localStorage.setItem(AUTO_PUSH_TRIED_KEY, '1');
             await enablePushNotifications(true);
         }
-    } catch (err) {
-        console.warn('tryAutoEnablePush:', err);
-    }
+    } catch (err) { console.warn('tryAutoEnablePush:', err); }
 }
 
 async function sendTestNotification() {
@@ -2753,17 +2545,13 @@ async function sendTestNotification() {
             showSettingsFeedback('Notification de test envoyée');
             return;
         }
-
         if (!('Notification' in window) || Notification.permission !== 'granted') {
             showSettingsFeedback("Autorisez d'abord les notifications (bouton Activer).", true);
             await enablePushNotifications(false);
             return;
         }
         const reg = await ensureServiceWorker();
-        if (!reg) {
-            showSettingsFeedback("Service Worker indisponible", true);
-            return;
-        }
+        if (!reg) { showSettingsFeedback("Service Worker indisponible", true); return; }
         const target = reg.active || reg.waiting || reg.installing;
         if (target) {
             target.postMessage({
@@ -2785,43 +2573,25 @@ $('btn-test-push')?.addEventListener('click', sendTestNotification);
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
         const d = e.data || {};
-
         if (d.type === 'zenochat-open-chat' && d.chatId) {
             const opts = { focusReply: !!d.focusReply };
             if (state.user && state.token) openChatById(d.chatId, opts);
-            else {
-                state.pendingChatId = d.chatId;
-                state.pendingChatFocusReply = opts.focusReply;
-            }
+            else { state.pendingChatId = d.chatId; state.pendingChatFocusReply = opts.focusReply; }
         } else if (d.type === 'zenochat-open-app') {
-            if (state.user && state.token) {
-                closeChatUi();
-            }
+            if (state.user && state.token) closeChatUi();
         } else if (d.type === 'zenochat-inapp-alert') {
             if (document.visibilityState === 'visible' && !state.call && !state.incomingCall) {
                 const chat = state.chats.find((c) => c.user && c.user.id === d.chatId);
                 const preview = d.body || 'Nouveau message';
-                if (chat) {
-                    showInAppAlert(chat, preview);
-                } else if (d.chatId) {
-                    showInAppAlert({
-                        user: {
-                            id: d.chatId,
-                            name: d.senderName || d.title || 'Nouveau message',
-                            phone: ''
-                        }
-                    }, preview);
-                }
+                if (chat) showInAppAlert(chat, preview);
+                else if (d.chatId) showInAppAlert({
+                    user: { id: d.chatId, name: d.senderName || d.title || 'Nouveau message', phone: '' }
+                }, preview);
             }
         } else if (d.type === 'zenochat-mark-read' && d.chatId) {
             if (state.user && state.token) {
-                if (state.activeChatUser && state.activeChatUser.id === d.chatId) {
-                    loadMessages(false);
-                } else {
-                    api(`/messages?with=${encodeURIComponent(d.chatId)}`)
-                        .then(() => loadChats(true))
-                        .catch(() => {});
-                }
+                if (state.activeChatUser && state.activeChatUser.id === d.chatId) loadMessages(false);
+                else api(`/messages?with=${encodeURIComponent(d.chatId)}`).then(() => loadChats(true)).catch(() => {});
             }
         } else if (d.type === 'zenochat-resubscribe-push') {
             tryAutoEnablePush();
@@ -2846,10 +2616,7 @@ async function pollCalls() {
     if (state.callsBusy) return;
     state.callsBusy = true;
     try {
-        if (state.call) {
-            await pollActiveCall();
-            return;
-        }
+        if (state.call) { await pollActiveCall(); return; }
         const data = await api('/calls/active');
         const call = data.call;
         if (!call) {
@@ -2859,7 +2626,6 @@ async function pollCalls() {
             }
             return;
         }
-
         if (call.calleeId === state.user.id && call.status === 'ringing') {
             if (!state.incomingCall || state.incomingCall.id !== call.id) {
                 state.incomingCall = call;
@@ -2869,10 +2635,7 @@ async function pollCalls() {
             state.incomingCall = null;
             $('incoming-call-overlay').classList.add('hidden');
         }
-    } catch (err) {
-    } finally {
-        state.callsBusy = false;
-    }
+    } catch (err) {} finally { state.callsBusy = false; }
 }
 
 function showIncomingCall(call) {
@@ -2885,15 +2648,10 @@ function showIncomingCall(call) {
 
 async function rejectIncomingCall() {
     const call = state.incomingCall;
-    if (!call) {
-        $('incoming-call-overlay').classList.add('hidden');
-        return;
-    }
+    if (!call) { $('incoming-call-overlay').classList.add('hidden'); return; }
     $('incoming-call-overlay').classList.add('hidden');
     state.incomingCall = null;
-    try {
-        await api('/calls', { method: 'PATCH', body: { id: call.id, status: 'rejected' } });
-    } catch {}
+    try { await api('/calls', { method: 'PATCH', body: { id: call.id, status: 'rejected' } }); } catch {}
 }
 
 $('btn-call-reject').addEventListener('click', rejectIncomingCall);
@@ -2903,24 +2661,16 @@ $('btn-call-accept').addEventListener('click', async () => {
     if (!call) return;
     $('incoming-call-overlay').classList.add('hidden');
     state.incomingCall = null;
-    try {
-        await acceptCall(call);
-    } catch (err) {
-        showToast(err.message || "Impossible d'accepter l'appel", 'error');
-        cleanupCall(true);
-    }
+    try { await acceptCall(call); }
+    catch (err) { showToast(err.message || "Impossible d'accepter l'appel", 'error'); cleanupCall(true); }
 });
 
 $('btn-audio-call').addEventListener('click', () => startOutgoingCall('audio'));
 $('btn-video-call').addEventListener('click', () => startOutgoingCall('video'));
 
 async function startOutgoingCall(type) {
-    if (!rtcSupported()) {
-        showToast("Les appels ne sont pas supportés par ce navigateur", 'error');
-        return;
-    }
+    if (!rtcSupported()) { showToast("Les appels ne sont pas supportés par ce navigateur", 'error'); return; }
     if (!state.activeChatUser || state.call) return;
-
     const peer = state.activeChatUser;
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -2928,48 +2678,23 @@ async function startOutgoingCall(type) {
             video: type === 'video' ? { facingMode: 'user' } : false
         });
         state.localStream = stream;
-
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        state.pc = pc;
-        state.localIce = [];
-        state.remoteIceAdded = 0;
-
+        state.pc = pc; state.localIce = []; state.remoteIceAdded = 0;
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
         pc.onicecandidate = (e) => {
-            if (e.candidate) {
-                state.localIce.push(e.candidate.toJSON());
-                scheduleCallPatch();
-            }
+            if (e.candidate) { state.localIce.push(e.candidate.toJSON()); scheduleCallPatch(); }
         };
         pc.ontrack = (e) => {
-            if (e.streams && e.streams[0]) {
-                state.remoteStream = e.streams[0];
-                attachRemoteStream();
-            }
+            if (e.streams && e.streams[0]) { state.remoteStream = e.streams[0]; attachRemoteStream(); }
         };
-
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-
-        const data = await api('/calls', {
-            method: 'POST',
-            body: { calleeId: peer.id, type, offer: pc.localDescription }
-        });
-
-        state.call = {
-            id: data.call.id,
-            type,
-            role: 'caller',
-            peer,
-            status: 'ringing'
-        };
+        const data = await api('/calls', { method: 'POST', body: { calleeId: peer.id, type, offer: pc.localDescription } });
+        state.call = { id: data.call.id, type, role: 'caller', peer, status: 'ringing' };
         state.callStartedAt = null;
         showCallUi(peer, 'Appel en cours...');
         $('call-overlay').classList.remove('hidden');
-        if (type === 'video') {
-            $('local-video').srcObject = stream;
-            $('local-video').classList.remove('hidden');
-        }
+        if (type === 'video') { $('local-video').srcObject = stream; $('local-video').classList.remove('hidden'); }
     } catch (err) {
         cleanupCall(true);
         showToast("Micro/caméra inaccessible ou appel impossible", 'error');
@@ -2979,56 +2704,30 @@ async function startOutgoingCall(type) {
 async function acceptCall(call) {
     const peer = call.peer || { name: 'Inconnu', phone: '' };
     const type = call.type === 'video' ? 'video' : 'audio';
-
     const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: type === 'video' ? { facingMode: 'user' } : false
     });
     state.localStream = stream;
-
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    state.pc = pc;
-    state.localIce = [];
-    state.remoteIceAdded = 0;
-
+    state.pc = pc; state.localIce = []; state.remoteIceAdded = 0;
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     pc.onicecandidate = (e) => {
-        if (e.candidate) {
-            state.localIce.push(e.candidate.toJSON());
-            scheduleCallPatch();
-        }
+        if (e.candidate) { state.localIce.push(e.candidate.toJSON()); scheduleCallPatch(); }
     };
     pc.ontrack = (e) => {
-        if (e.streams && e.streams[0]) {
-            state.remoteStream = e.streams[0];
-            attachRemoteStream();
-        }
+        if (e.streams && e.streams[0]) { state.remoteStream = e.streams[0]; attachRemoteStream(); }
     };
-
     await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
-
-    await api('/calls', {
-        method: 'PATCH',
-        body: { id: call.id, status: 'accepted', answer: pc.localDescription }
-    });
-
-    state.call = {
-        id: call.id,
-        type,
-        role: 'callee',
-        peer,
-        status: 'accepted'
-    };
+    await api('/calls', { method: 'PATCH', body: { id: call.id, status: 'accepted', answer: pc.localDescription } });
+    state.call = { id: call.id, type, role: 'callee', peer, status: 'accepted' };
     state.callStartedAt = Date.now();
     showCallUi(peer, 'Connecté');
     $('call-overlay').classList.remove('hidden');
     startCallTimer();
-    if (type === 'video') {
-        $('local-video').srcObject = stream;
-        $('local-video').classList.remove('hidden');
-    }
+    if (type === 'video') { $('local-video').srcObject = stream; $('local-video').classList.remove('hidden'); }
 }
 
 function showCallUi(peer, statusText) {
@@ -3082,13 +2781,11 @@ async function pollActiveCall() {
         const data = await api(`/calls?id=${encodeURIComponent(state.call.id)}`);
         const call = data.call;
         if (!call) { cleanupCall(true); return; }
-
         if (['ended', 'rejected', 'missed'].includes(call.status)) {
             if (call.status === 'rejected') showToast('Appel refusé', 'info');
             cleanupCall(true);
             return;
         }
-
         if (state.call.role === 'caller') {
             if (call.status === 'accepted' && call.answer && state.pc && !state.pc.currentRemoteDescription) {
                 await state.pc.setRemoteDescription(new RTCSessionDescription(call.answer));
@@ -3110,9 +2807,7 @@ async function processRemoteIce(list) {
     if (!state.pc || !Array.isArray(list)) return;
     while (state.remoteIceAdded < list.length) {
         const cand = list[state.remoteIceAdded++];
-        try {
-            await state.pc.addIceCandidate(new RTCIceCandidate(cand));
-        } catch {}
+        try { await state.pc.addIceCandidate(new RTCIceCandidate(cand)); } catch {}
     }
 }
 
@@ -3137,9 +2832,7 @@ $('btn-call-mute').addEventListener('click', () => {
 
 $('btn-call-end').addEventListener('click', async () => {
     if (state.call) {
-        try {
-            await api('/calls', { method: 'PATCH', body: { id: state.call.id, status: 'ended' } });
-        } catch {}
+        try { await api('/calls', { method: 'PATCH', body: { id: state.call.id, status: 'ended' } }); } catch {}
     }
     cleanupCall(true);
 });
@@ -3151,10 +2844,7 @@ function cleanupCall(updateUi = true) {
         state.localStream.getTracks().forEach((t) => t.stop());
         state.localStream = null;
     }
-    if (state.pc) {
-        try { state.pc.close(); } catch {}
-        state.pc = null;
-    }
+    if (state.pc) { try { state.pc.close(); } catch {} state.pc = null; }
     if (state.remoteAudioEl) {
         try { state.remoteAudioEl.srcObject = null; state.remoteAudioEl.remove(); } catch {}
         state.remoteAudioEl = null;
@@ -3165,7 +2855,6 @@ function cleanupCall(updateUi = true) {
     state.call = null;
     state.callStartedAt = null;
     state.callMuted = false;
-
     if (updateUi) {
         $('call-overlay').classList.add('hidden');
         $('incoming-call-overlay').classList.add('hidden');
@@ -3194,11 +2883,10 @@ async function boot() {
     setupInstallUi();
     setupTopMenu();
     setupBottomNav();
+    setupSettingsEditors();
     window.addEventListener('popstate', onPopState);
 
-    if ('serviceWorker' in navigator && !window.AndroidBridge) {
-        ensureServiceWorker();
-    }
+    if ('serviceWorker' in navigator && !window.AndroidBridge) ensureServiceWorker();
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && state.token && state.user) {
@@ -3226,7 +2914,6 @@ async function boot() {
     });
 
     let restored = false;
-
     if (state.token && state.user) {
         try {
             const me = await api('/me');
@@ -3234,11 +2921,8 @@ async function boot() {
             localStorage.setItem(USER_KEY, JSON.stringify(state.user));
             restored = true;
         } catch (err) {
-            if (err.status === 401 || err.status === 403) {
-                clearSession();
-            } else {
-                restored = true;
-            }
+            if (err.status === 401 || err.status === 403) clearSession();
+            else restored = true;
         }
     }
 
@@ -3254,8 +2938,6 @@ async function boot() {
     hideBootSplash(splash);
 }
 
-window.addEventListener('beforeunload', () => {
-    cleanupCall(false);
-});
+window.addEventListener('beforeunload', () => { cleanupCall(false); });
 
 boot();
