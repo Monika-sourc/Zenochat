@@ -1,6 +1,7 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
 // Worker v3 + Pont natif Android (FCM + notifications)
+// + Menu 3 points + Barre de navigation basse + Profil style WhatsApp
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -196,13 +197,70 @@ function applyAvatar(el, user) {
 
 function applyProfileCover(el, user) {
     if (!el || !user) return;
-    const id = user.avatarMediaId || user.avatar_media_id || null;
+    const id = user.coverMediaId || user.cover_media_id || null;
     if (id) {
         el.style.background = `#1e293b url("${mediaUrl(id)}") center/cover no-repeat`;
     } else {
         const c = user.avatarColor || user.avatar_color || '#4f46e5';
         el.style.background = `linear-gradient(135deg, ${c}, #10b981)`;
     }
+}
+
+// ============================================================
+// MENU 3 POINTS + ONGLETS BAS
+// ============================================================
+function hideTopMenu() {
+    $('top-menu-dropdown')?.classList.add('hidden');
+}
+
+function setupTopMenu() {
+    const btn = $('btn-top-menu');
+    const dropdown = $('top-menu-dropdown');
+    if (!btn || !dropdown) return;
+
+    btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+        if (dropdown.classList.contains('hidden')) return;
+        if (dropdown.contains(e.target) || btn.contains(e.target)) return;
+        dropdown.classList.add('hidden');
+    });
+
+    $('btn-settings')?.addEventListener('click', () => {
+        dropdown.classList.add('hidden');
+    });
+
+    $('btn-logout')?.addEventListener('click', () => {
+        dropdown.classList.add('hidden');
+    });
+}
+
+function switchHomeTab(tab) {
+    hideTopMenu();
+    document.querySelectorAll('.bottom-nav-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+        p.classList.add('hidden');
+    });
+    const target = $(`tab-${tab}`);
+    if (target) target.classList.remove('hidden');
+}
+
+function setupBottomNav() {
+    document.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            if (tab) switchHomeTab(tab);
+        });
+    });
+
+    $('btn-tab-open-settings')?.addEventListener('click', () => {
+        openSettings();
+    });
 }
 
 // ============================================================
@@ -402,6 +460,7 @@ function clearSession() {
     hideMsgActionMenu();
     closeImageEditorUi();
     hideInAppAlert();
+    hideTopMenu();
     $('edit-bar').classList.add('hidden');
     $('settings-screen').classList.add('hidden');
     $('profile-modal').classList.add('hidden');
@@ -550,6 +609,7 @@ $('form-register').addEventListener('submit', async (e) => {
 });
 
 $('btn-logout').addEventListener('click', async () => {
+    hideTopMenu();
     try { await api('/logout', { method: 'POST' }); } catch {}
     clearSession();
     showAuthScreen();
@@ -560,6 +620,7 @@ $('btn-logout').addEventListener('click', async () => {
 // ÉCRANS
 // ============================================================
 function showAuthScreen() {
+    hideTopMenu();
     $('auth-screen').classList.remove('hidden');
     $('home-screen').classList.add('hidden');
     $('chat-screen').classList.add('hidden');
@@ -571,6 +632,7 @@ function showAuthScreen() {
 }
 
 function showHomeScreen() {
+    hideTopMenu();
     $('auth-screen').classList.add('hidden');
     $('home-screen').classList.remove('hidden');
     $('chat-screen').classList.add('hidden');
@@ -580,6 +642,12 @@ function showHomeScreen() {
     $('my-name').textContent = u.name || u.phone;
     $('my-phone').textContent = u.phone;
     applyAvatar($('my-avatar'), u);
+
+    const tabAv = $('tab-my-avatar');
+    if (tabAv) applyAvatar(tabAv, u);
+    if ($('tab-my-name')) $('tab-my-name').textContent = u.name || u.phone;
+    if ($('tab-my-phone')) $('tab-my-phone').textContent = u.phone;
+
     applyTheme(u.theme);
     applyChatBg();
     updateInstallBannerVisibility();
@@ -870,6 +938,7 @@ function openChat(otherUser, opts = {}) {
     closeProfileUi();
     hideMsgActionMenu();
     hideInAppAlert();
+    hideTopMenu();
     state.editingMsgId = null;
     $('edit-bar').classList.add('hidden');
 
@@ -2054,6 +2123,7 @@ $('btn-profile-message')?.addEventListener('click', () => {
 function openSettings() {
     const u = state.user;
     if (!u) return;
+    hideTopMenu();
     $('set-firstname').value = u.firstName || '';
     $('set-lastname').value = u.lastName || '';
     $('set-phone').value = u.phone || '';
@@ -3048,6 +3118,8 @@ async function boot() {
     setupMessageClickDelegate();
     setupImageEditorEvents();
     setupInstallUi();
+    setupTopMenu();
+    setupBottomNav();
     window.addEventListener('popstate', onPopState);
 
     if ('serviceWorker' in navigator && !window.AndroidBridge) {
