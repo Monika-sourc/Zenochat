@@ -3,7 +3,7 @@
    Thèmes : midnight (défaut), dark, light
    + Visionneuse / Éditeur d'image + Notifications
    + Fenêtre d'alerte de nouveau message (in-app)
-   + Profil style WhatsApp
+   + Profil & Paramètres style WhatsApp
    ============================================================ */
 
 /* ============================================================
@@ -32,6 +32,8 @@ html[data-theme="midnight"] {
     --overlay-bg: rgba(2, 6, 23, 0.78);
     --editor-bg: #050810;
     --profile-action-bg: rgba(148, 163, 184, 0.12);
+    --wa-row-bg: #0f172a;
+    --wa-icon-bg: rgba(148, 163, 184, 0.14);
 }
 
 html[data-theme="dark"] {
@@ -56,6 +58,8 @@ html[data-theme="dark"] {
     --overlay-bg: rgba(0, 0, 0, 0.85);
     --editor-bg: #000000;
     --profile-action-bg: rgba(255, 255, 255, 0.08);
+    --wa-row-bg: #0a0a0a;
+    --wa-icon-bg: rgba(255, 255, 255, 0.1);
 }
 
 html[data-theme="light"] {
@@ -80,6 +84,8 @@ html[data-theme="light"] {
     --overlay-bg: rgba(15, 23, 42, 0.55);
     --editor-bg: #0f172a;
     --profile-action-bg: rgba(15, 23, 42, 0.06);
+    --wa-row-bg: #ffffff;
+    --wa-icon-bg: rgba(15, 23, 42, 0.06);
 }
 
 /* ============================================================
@@ -138,7 +144,7 @@ button {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: calc(30px + env(safe-area-inset-top, 0px)) 20px 26px;
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 20px 26px;
     background:
         radial-gradient(circle at top right, rgba(79, 70, 229, 0.26), transparent 55%),
         radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.16), transparent 55%),
@@ -306,13 +312,13 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   5. EN-TÊTE PRINCIPAL (descendu pour ne plus coller au haut)
+   5. EN-TÊTE PRINCIPAL (descendu sous la barre de statut)
    ============================================================ */
 .app-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: calc(22px + env(safe-area-inset-top, 0px)) 14px 14px;
+    padding: calc(26px + env(safe-area-inset-top, 0px)) 14px 15px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -321,46 +327,46 @@ html[data-theme="light"] .auth-error {
 .header-left {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
 }
 
 .header-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
     background: linear-gradient(135deg, var(--primary), var(--accent));
     display: flex;
     align-items: center;
     justify-content: center;
     color: #fff;
-    font-size: 16px;
+    font-size: 17px;
 }
 
 .header-title {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
 }
 
 .header-right {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
 }
 
 .header-user {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     background: var(--bg-elevated);
-    padding: 4px 9px 4px 5px;
-    border-radius: 20px;
+    padding: 5px 10px 5px 6px;
+    border-radius: 22px;
     border: 1px solid var(--border);
     cursor: pointer;
 }
 
 .avatar {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -383,26 +389,26 @@ html[data-theme="light"] .auth-error {
 .header-user-info {
     display: flex;
     flex-direction: column;
-    line-height: 1.1;
+    line-height: 1.15;
 }
 
 .header-user-name {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
-    max-width: 84px;
+    max-width: 90px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .header-user-phone {
-    font-size: 10px;
+    font-size: 10.5px;
     color: var(--text-muted);
 }
 
 .btn-icon {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     border: none;
     background: transparent;
@@ -431,7 +437,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .new-chat-bar {
-    padding: 12px 14px;
+    padding: 14px 14px 12px;
     display: flex;
     gap: 8px;
     border-bottom: 1px solid var(--border);
@@ -441,7 +447,7 @@ html[data-theme="light"] .auth-error {
 
 .new-chat-bar input {
     flex: 1;
-    padding: 11px 14px;
+    padding: 12px 15px;
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 14px;
@@ -455,7 +461,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .btn-new-chat {
-    padding: 0 14px;
+    padding: 0 15px;
     border: none;
     border-radius: 14px;
     background: var(--accent);
@@ -558,7 +564,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .chat-name {
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
@@ -566,7 +572,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .chat-time {
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--text-muted);
     flex-shrink: 0;
     margin-left: 8px;
@@ -623,7 +629,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: calc(20px + env(safe-area-inset-top, 0px)) 10px 12px;
+    padding: calc(22px + env(safe-area-inset-top, 0px)) 10px 12px;
     background: var(--header-bg);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
@@ -633,10 +639,10 @@ html[data-theme="light"] .auth-error {
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
     min-width: 0;
     cursor: pointer;
-    padding: 4px;
+    padding: 5px;
     border-radius: 10px;
     transition: background 0.15s;
 }
@@ -651,7 +657,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .chat-header-name {
-    font-size: 15px;
+    font-size: 15.5px;
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
@@ -762,7 +768,7 @@ html[data-theme="light"] .auth-error {
 .messages-area {
     flex: 1;
     overflow-y: auto;
-    padding: 14px 10px;
+    padding: 16px 10px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -789,7 +795,7 @@ html[data-theme="light"] .auth-error {
 }
 
 .msg-bubble {
-    padding: 8px 12px;
+    padding: 9px 13px;
     border-radius: 16px;
     font-size: 14.5px;
     line-height: 1.45;
@@ -957,7 +963,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   8. MODALES / PARAMÈTRES
+   8. MODALES / PARAMÈTRES STYLE WHATSAPP
    ============================================================ */
 .modal-overlay {
     position: fixed;
@@ -972,7 +978,7 @@ html[data-theme="light"] .auth-error {
 .modal-sheet {
     width: 100%;
     max-width: 520px;
-    max-height: 92dvh;
+    max-height: 94dvh;
     background: var(--bg-panel);
     border-radius: 22px 22px 0 0;
     display: flex;
@@ -986,39 +992,71 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 16px 14px;
+    padding: calc(16px + env(safe-area-inset-top, 0px) * 0.2) 16px 15px;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
 
 .modal-sheet-header h2 {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
 .modal-sheet-body {
-    padding: 16px;
+    padding: 18px 16px 24px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
 }
 
+/* Blocs paramètres aérés comme WhatsApp */
 .settings-block {
-    background: var(--bg-elevated);
+    background: var(--wa-row-bg);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px;
+    border-radius: 16px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .settings-block h3 {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
-    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2px;
+    line-height: 1.35;
 }
+
+.settings-block h3::before {
+    content: "\f013";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--wa-icon-bg);
+    color: var(--primary-light);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.settings-block:nth-of-type(1) h3::before { content: "\f3cd"; }
+.settings-block:nth-of-type(2) h3::before { content: "\f007"; }
+.settings-block:nth-of-type(3) h3::before { content: "\f030"; }
+.settings-block:nth-of-type(4) h3::before { content: "\f03e"; }
+.settings-block:nth-of-type(5) h3::before { content: "\f0f3"; }
+.settings-block:nth-of-type(6) h3::before { content: "\f53f"; }
+.settings-block:nth-of-type(7) h3::before { content: "\f576"; }
 
 .settings-block h3 small {
     font-weight: 500;
@@ -1027,19 +1065,30 @@ html[data-theme="light"] .auth-error {
 }
 
 .settings-help {
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--text-muted);
-    line-height: 1.45;
-    margin-bottom: 10px;
+    line-height: 1.5;
+    margin-bottom: 2px;
+}
+
+.settings-block .field {
+    margin-bottom: 4px;
+}
+
+.settings-block .field label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
 }
 
 .settings-block .field input {
     width: 100%;
-    padding: 11px 12px;
+    padding: 12px 14px;
     background: var(--bg-input);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    font-size: 14px;
+    border-radius: 12px;
+    font-size: 14.5px;
     outline: none;
 }
 
@@ -1048,9 +1097,9 @@ html[data-theme="light"] .auth-error {
 }
 
 .settings-feedback {
-    padding: 10px 12px;
-    border-radius: 10px;
-    font-size: 13px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 13.5px;
     font-weight: 600;
     background: rgba(16, 185, 129, 0.14);
     border: 1px solid rgba(16, 185, 129, 0.35);
@@ -1066,15 +1115,15 @@ html[data-theme="light"] .auth-error {
 .btn-primary-full,
 .btn-secondary-full {
     width: 100%;
-    padding: 11px;
-    border-radius: 10px;
-    font-size: 14px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    font-size: 14.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    margin-top: 10px;
+    gap: 8px;
+    margin-top: 4px;
 }
 
 .btn-primary-full {
@@ -1092,14 +1141,14 @@ html[data-theme="light"] .auth-error {
 .media-grid {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
+    gap: 8px;
     margin-bottom: 4px;
 }
 
 .media-item {
     position: relative;
     aspect-ratio: 1 / 1;
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
     border: 2px solid transparent;
     background: var(--bg-input);
@@ -1119,13 +1168,13 @@ html[data-theme="light"] .auth-error {
 
 .media-item .media-delete {
     position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 20px;
-    height: 20px;
+    top: 3px;
+    right: 3px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     border: none;
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.68);
     color: #fff;
     font-size: 10px;
     display: flex;
@@ -1135,9 +1184,9 @@ html[data-theme="light"] .auth-error {
 
 .media-item .media-active-tag {
     position: absolute;
-    bottom: 2px;
-    left: 2px;
-    padding: 1px 5px;
+    bottom: 3px;
+    left: 3px;
+    padding: 2px 6px;
     border-radius: 6px;
     background: var(--accent);
     color: #fff;
@@ -1147,29 +1196,29 @@ html[data-theme="light"] .auth-error {
 
 .media-empty {
     grid-column: 1 / -1;
-    font-size: 12.5px;
+    font-size: 13px;
     color: var(--text-muted);
-    padding: 6px 2px;
+    padding: 8px 2px;
 }
 
 .theme-options {
     display: flex;
-    gap: 8px;
+    gap: 10px;
 }
 
 .theme-option {
     flex: 1;
-    padding: 10px 8px;
-    border-radius: 10px;
+    padding: 12px 8px;
+    border-radius: 12px;
     border: 1px solid var(--border);
     background: var(--bg-input);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 
 .theme-option.active {
@@ -1179,8 +1228,8 @@ html[data-theme="light"] .auth-error {
 
 .theme-preview {
     width: 100%;
-    height: 26px;
-    border-radius: 7px;
+    height: 28px;
+    border-radius: 8px;
     border: 1px solid var(--border);
 }
 
@@ -1199,14 +1248,14 @@ html[data-theme="light"] .auth-error {
 .bg-color-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 
 .bg-color-row input[type="color"] {
-    width: 48px;
-    height: 38px;
+    width: 52px;
+    height: 42px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: transparent;
     padding: 2px;
     cursor: pointer;
@@ -1218,7 +1267,7 @@ html[data-theme="light"] .auth-error {
 }
 
 /* ============================================================
-   8bis. PROFIL STYLE WHATSAPP
+   8bis. PROFIL STYLE WHATSAPP (destinataire)
    ============================================================ */
 .modal-profile {
     max-height: 90dvh;
@@ -1233,12 +1282,13 @@ html[data-theme="light"] .auth-error {
     right: 0;
     z-index: 5;
     border-bottom: none;
-    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent);
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent);
+    padding-top: calc(16px + env(safe-area-inset-top, 0px) * 0.2);
 }
 
 .modal-profile .modal-sheet-header h2 {
     color: #fff;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
 .modal-profile .modal-sheet-header .btn-icon {
@@ -1255,7 +1305,7 @@ html[data-theme="light"] .auth-error {
 
 .profile-cover {
     width: 100%;
-    height: 150px;
+    height: 165px;
     background: linear-gradient(135deg, var(--primary), var(--accent));
     background-size: cover;
     background-position: center;
@@ -1265,19 +1315,24 @@ html[data-theme="light"] .auth-error {
 
 .profile-avatar-wrap {
     position: relative;
-    width: 108px;
-    height: 108px;
-    margin: -54px auto 12px;
+    width: 112px;
+    height: 112px;
+    margin: -56px auto 14px;
     z-index: 4;
+    border-radius: 50%;
 }
 
 .profile-avatar-wrap .profile-avatar-large {
-    width: 108px;
-    height: 108px;
+    width: 112px;
+    height: 112px;
     margin: 0;
+    border-radius: 50% !important;
+    overflow: hidden !important;
     border: 4px solid var(--bg-panel);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-size: 38px;
+    background-size: cover;
+    background-position: center;
 }
 
 .profile-info {
@@ -1287,14 +1342,14 @@ html[data-theme="light"] .auth-error {
 .profile-info h3 {
     font-size: 21px;
     font-weight: 700;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
     color: var(--text);
 }
 
 .profile-phone {
-    font-size: 14px;
+    font-size: 14.5px;
     color: var(--text-muted);
-    margin-bottom: 4px;
+    margin-bottom: 5px;
 }
 
 .profile-status {
@@ -1308,9 +1363,9 @@ html[data-theme="light"] .auth-error {
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    gap: 26px;
-    padding: 20px 18px 8px;
-    margin-top: 10px;
+    gap: 30px;
+    padding: 22px 18px 10px;
+    margin-top: 12px;
     border-top: 1px solid var(--border);
 }
 
@@ -1318,7 +1373,7 @@ html[data-theme="light"] .auth-error {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     background: transparent;
     border: none;
     color: var(--text);
@@ -1335,8 +1390,8 @@ html[data-theme="light"] .auth-error {
 }
 
 .profile-action-icon {
-    width: 52px;
-    height: 52px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     background: var(--profile-action-bg);
     display: flex;
@@ -1835,13 +1890,13 @@ html[data-theme="light"] .auth-error {
    ============================================================ */
 @media (max-width: 420px) {
     .app-header {
-        padding-top: calc(20px + env(safe-area-inset-top, 0px));
-        padding-bottom: 12px;
+        padding-top: calc(24px + env(safe-area-inset-top, 0px));
+        padding-bottom: 14px;
     }
 
     .chat-header {
-        padding-top: calc(18px + env(safe-area-inset-top, 0px));
-        padding-bottom: 10px;
+        padding-top: calc(20px + env(safe-area-inset-top, 0px));
+        padding-bottom: 11px;
     }
 
     .brand-logo {
@@ -1867,7 +1922,7 @@ html[data-theme="light"] .auth-error {
     }
 
     .header-user-name {
-        max-width: 68px;
+        max-width: 72px;
     }
 
     .msg-audio-player {
@@ -1876,7 +1931,7 @@ html[data-theme="light"] .auth-error {
 
     .media-grid {
         grid-template-columns: repeat(5, 1fr);
-        gap: 5px;
+        gap: 6px;
     }
 
     .local-video {
@@ -1909,29 +1964,29 @@ html[data-theme="light"] .auth-error {
     }
 
     .profile-cover {
-        height: 130px;
+        height: 145px;
     }
 
     .profile-avatar-wrap {
-        width: 96px;
-        height: 96px;
-        margin-top: -48px;
+        width: 100px;
+        height: 100px;
+        margin-top: -50px;
     }
 
     .profile-avatar-wrap .profile-avatar-large {
-        width: 96px;
-        height: 96px;
+        width: 100px;
+        height: 100px;
         font-size: 34px;
     }
 
     .profile-actions-row {
-        gap: 18px;
-        padding: 18px 12px 6px;
+        gap: 22px;
+        padding: 20px 12px 8px;
     }
 
     .profile-action-icon {
-        width: 48px;
-        height: 48px;
+        width: 50px;
+        height: 50px;
         font-size: 18px;
     }
 }
