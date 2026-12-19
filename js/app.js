@@ -1,7 +1,7 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
 // Worker v3 + Pont natif Android (FCM + notifications)
-// + Menu 3 points + Barre de navigation basse + Profil style WhatsApp
+// + Menu 3 points + Barre de navigation basse + Profil dédié
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -197,13 +197,63 @@ function applyAvatar(el, user) {
 
 function applyProfileCover(el, user) {
     if (!el || !user) return;
-    const id = user.coverMediaId || user.cover_media_id || null;
+    const id =
+        user.coverMediaId ||
+        user.cover_media_id ||
+        (Array.isArray(user.backgrounds) && user.backgrounds[0]) ||
+        null;
     if (id) {
         el.style.background = `#1e293b url("${mediaUrl(id)}") center/cover no-repeat`;
     } else {
         const c = user.avatarColor || user.avatar_color || '#4f46e5';
         el.style.background = `linear-gradient(135deg, ${c}, #10b981)`;
     }
+}
+
+function themeLabel(theme) {
+    if (theme === 'dark') return 'Noir';
+    if (theme === 'light') return 'Clair';
+    return 'Bleu nuit';
+}
+
+function updateProfileTabUi() {
+    const u = state.user;
+    if (!u) return;
+
+    if ($('tab-my-name')) $('tab-my-name').textContent = u.name || u.phone;
+    if ($('tab-my-phone')) $('tab-my-phone').textContent = u.phone;
+    if ($('tab-profile-fullname')) $('tab-profile-fullname').textContent = u.name || u.phone;
+    if ($('tab-profile-phone-row')) $('tab-profile-phone-row').textContent = u.phone;
+
+    applyAvatar($('tab-my-avatar'), u);
+    applyProfileCover($('tab-profile-cover'), u);
+
+    const avatars = Array.isArray(u.avatars) ? u.avatars : [];
+    const backgrounds = Array.isArray(u.backgrounds) ? u.backgrounds : [];
+
+    if ($('tab-profile-avatars-count')) {
+        $('tab-profile-avatars-count').textContent = `${avatars.length} / ${MAX_AVATARS} photo(s)`;
+    }
+    if ($('tab-profile-bgs-count')) {
+        $('tab-profile-bgs-count').textContent = `${backgrounds.length} / ${MAX_BACKGROUNDS} fond(s)`;
+    }
+    if ($('tab-profile-theme-label')) {
+        $('tab-profile-theme-label').textContent = themeLabel(u.theme);
+    }
+
+    let notifStatus = 'À activer';
+    if (window.AndroidBridge) {
+        notifStatus = 'Natives activées';
+    } else if ('Notification' in window) {
+        if (Notification.permission === 'granted') notifStatus = 'Activées';
+        else if (Notification.permission === 'denied') notifStatus = 'Bloquées';
+    }
+    if ($('tab-profile-notif-status')) $('tab-profile-notif-status').textContent = notifStatus;
+
+    let appStatus = 'Navigateur web';
+    if (isNativeAndroidApp()) appStatus = 'Application native Android';
+    else if (isStandaloneMode()) appStatus = 'Installée (PWA)';
+    if ($('tab-profile-app-status')) $('tab-profile-app-status').textContent = appStatus;
 }
 
 // ============================================================
@@ -248,6 +298,9 @@ function switchHomeTab(tab) {
     });
     const target = $(`tab-${tab}`);
     if (target) target.classList.remove('hidden');
+    if (tab === 'profile') {
+        updateProfileTabUi();
+    }
 }
 
 function setupBottomNav() {
@@ -260,6 +313,37 @@ function setupBottomNav() {
 
     $('btn-tab-open-settings')?.addEventListener('click', () => {
         openSettings();
+    });
+
+    $('btn-tab-settings')?.addEventListener('click', () => {
+        openSettings();
+    });
+
+    $('tab-profile-open-avatars')?.addEventListener('click', () => {
+        openSettings();
+    });
+
+    $('tab-profile-open-bgs')?.addEventListener('click', () => {
+        openSettings();
+    });
+
+    $('tab-profile-open-theme')?.addEventListener('click', () => {
+        openSettings();
+    });
+
+    $('tab-profile-open-notif')?.addEventListener('click', () => {
+        openSettings();
+    });
+
+    $('tab-profile-open-install')?.addEventListener('click', () => {
+        promptInstall();
+    });
+
+    $('btn-tab-logout')?.addEventListener('click', async () => {
+        try { await api('/logout', { method: 'POST' }); } catch {}
+        clearSession();
+        showAuthScreen();
+        showToast('Déconnecté', 'info');
     });
 }
 
@@ -474,6 +558,9 @@ function applyTheme(theme) {
     document.querySelectorAll('.theme-option').forEach((el) => {
         el.classList.toggle('active', el.dataset.theme === t);
     });
+    if ($('tab-profile-theme-label')) {
+        $('tab-profile-theme-label').textContent = themeLabel(t);
+    }
 }
 
 function applyChatBg() {
@@ -643,11 +730,7 @@ function showHomeScreen() {
     $('my-phone').textContent = u.phone;
     applyAvatar($('my-avatar'), u);
 
-    const tabAv = $('tab-my-avatar');
-    if (tabAv) applyAvatar(tabAv, u);
-    if ($('tab-my-name')) $('tab-my-name').textContent = u.name || u.phone;
-    if ($('tab-my-phone')) $('tab-my-phone').textContent = u.phone;
-
+    updateProfileTabUi();
     applyTheme(u.theme);
     applyChatBg();
     updateInstallBannerVisibility();
@@ -2243,6 +2326,7 @@ function renderSettingsMedia() {
             localStorage.setItem(CHAT_BG_IMG_KEY, id);
             applyChatBg();
             renderSettingsMedia();
+            updateProfileTabUi();
             showSettingsFeedback('Fond d\'écran appliqué');
         });
         el.querySelector('[data-action="delete"]')?.addEventListener('click', async (e) => {
@@ -2336,6 +2420,7 @@ $('input-bg-file').addEventListener('change', async (e) => {
         state.user = data.user;
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
         renderSettingsMedia();
+        showHomeScreen();
         showSettingsFeedback('Fond d\'écran ajouté');
     } catch (err) {
         showSettingsFeedback(err.message || 'Impossible d\'ajouter le fond', true);
@@ -2350,6 +2435,7 @@ document.querySelectorAll('.theme-option').forEach((btn) => {
             const data = await api('/me', { method: 'PATCH', body: { theme } });
             state.user = data.user;
             localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+            updateProfileTabUi();
             showSettingsFeedback('Thème mis à jour');
         } catch (err) {
             showSettingsFeedback(err.message || 'Erreur thème', true);
@@ -2383,6 +2469,7 @@ $('btn-chat-bg-reset').addEventListener('click', async () => {
         $('set-chat-bg').value = '#070b14';
         applyChatBg();
         renderSettingsMedia();
+        updateProfileTabUi();
         showSettingsFeedback('Fond d\'écran réinitialisé');
     } catch (err) {
         showSettingsFeedback(err.message || 'Erreur réinitialisation', true);
@@ -2479,6 +2566,7 @@ function setupInstallUi() {
         state.deferredInstallPrompt = null;
         hideInstallBanner();
         updateInstallUi();
+        updateProfileTabUi();
         showToast('ZenoChat installé !', 'success');
         setTimeout(() => { tryAutoEnablePush(); }, 400);
     });
@@ -2536,6 +2624,7 @@ async function updatePushUi() {
         statusEl.textContent = "Notifications natives Android activées pour ZenoChat.";
         enableBtn.classList.add('hidden');
         disableBtn.classList.add('hidden');
+        updateProfileTabUi();
         return;
     }
 
@@ -2544,6 +2633,7 @@ async function updatePushUi() {
         statusEl.textContent = "Les notifications push ne sont pas supportées sur ce navigateur.";
         enableBtn.classList.add('hidden');
         disableBtn.classList.add('hidden');
+        updateProfileTabUi();
         return;
     }
 
@@ -2566,6 +2656,7 @@ async function updatePushUi() {
         enableBtn.classList.remove('hidden');
         disableBtn.classList.add('hidden');
     }
+    updateProfileTabUi();
 }
 
 async function enablePushNotifications(silent = false) {
@@ -3132,6 +3223,7 @@ async function boot() {
             else loadChats(true);
             pollCalls();
             syncNativeAuth();
+            updateProfileTabUi();
         }
     });
 
