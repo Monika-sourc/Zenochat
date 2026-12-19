@@ -228,25 +228,13 @@ function updateProfileTabUi() {
     applyAvatar($('tab-my-avatar'), u);
     applyProfileCover($('tab-profile-cover'), u);
 
-    const avatars = Array.isArray(u.avatars) ? u.avatars : [];
-    const backgrounds = Array.isArray(u.backgrounds) ? u.backgrounds : [];
-
-    if ($('tab-profile-avatars-count')) {
-        $('tab-profile-avatars-count').textContent = `${avatars.length} / ${MAX_AVATARS} photo(s)`;
-    }
-    if ($('tab-profile-bgs-count')) {
-        $('tab-profile-bgs-count').textContent = `${backgrounds.length} / ${MAX_BACKGROUNDS} fond(s)`;
-    }
-    if ($('tab-profile-theme-label')) {
-        $('tab-profile-theme-label').textContent = themeLabel(u.theme);
-    }
-
-    let notifStatus = 'À activer';
+    let notifStatus = 'Activées';
     if (window.AndroidBridge) {
         notifStatus = 'Natives activées';
     } else if ('Notification' in window) {
         if (Notification.permission === 'granted') notifStatus = 'Activées';
         else if (Notification.permission === 'denied') notifStatus = 'Bloquées';
+        else notifStatus = 'À activer';
     }
     if ($('tab-profile-notif-status')) $('tab-profile-notif-status').textContent = notifStatus;
 
@@ -311,32 +299,26 @@ function setupBottomNav() {
         });
     });
 
-    $('btn-tab-open-settings')?.addEventListener('click', () => {
-        openSettings();
+    // Caméra photo de profil (depuis la page Profil)
+    $('btn-tab-change-avatar')?.addEventListener('click', () => {
+        const avatars = Array.isArray(state.user?.avatars) ? state.user.avatars : [];
+        if (avatars.length >= MAX_AVATARS) {
+            showToast(`Maximum ${MAX_AVATARS} photos de profil`, 'error');
+            return;
+        }
+        $('input-avatar-file').value = '';
+        $('input-avatar-file').click();
     });
 
-    $('btn-tab-settings')?.addEventListener('click', () => {
-        openSettings();
-    });
-
-    $('tab-profile-open-avatars')?.addEventListener('click', () => {
-        openSettings();
-    });
-
-    $('tab-profile-open-bgs')?.addEventListener('click', () => {
-        openSettings();
-    });
-
-    $('tab-profile-open-theme')?.addEventListener('click', () => {
-        openSettings();
-    });
-
-    $('tab-profile-open-notif')?.addEventListener('click', () => {
-        openSettings();
-    });
-
-    $('tab-profile-open-install')?.addEventListener('click', () => {
-        promptInstall();
+    // Caméra photo de couverture (depuis la page Profil)
+    $('btn-tab-change-cover')?.addEventListener('click', () => {
+        const bgs = Array.isArray(state.user?.backgrounds) ? state.user.backgrounds : [];
+        if (bgs.length >= MAX_BACKGROUNDS) {
+            showToast(`Maximum ${MAX_BACKGROUNDS} fonds d'écran`, 'error');
+            return;
+        }
+        $('input-bg-file').value = '';
+        $('input-bg-file').click();
     });
 
     $('btn-tab-logout')?.addEventListener('click', async () => {
@@ -2412,7 +2394,7 @@ $('input-bg-file').addEventListener('change', async (e) => {
         const dataUrl = await compressImageFile(file, 900, 0.7, MAX_MEDIA_BYTES);
         const up = await uploadMedia('background', dataUrl, 'image/jpeg');
         const current = Array.isArray(state.user.backgrounds) ? state.user.backgrounds.slice() : [];
-        current.push(up.id);
+        current.unshift(up.id);
         const data = await api('/me', {
             method: 'PATCH',
             body: { backgrounds: current }
