@@ -82,6 +82,7 @@ const state = {
     callStartedAt: null,
     callMuted: false,
     icePatchTimer: null,
+    videoCheckInt: null,
     booted: false,
     deferredInstallPrompt: null,
     inappAlertChatId: null,
@@ -1042,7 +1043,7 @@ function startAllPolling() {
     state.callPollTimer = setInterval(() => {
         if (document.visibilityState !== 'visible') return;
         pollCalls();
-    }, 2000);
+    }, 1500);
 }
 
 function stopAllPolling() {
@@ -2702,6 +2703,12 @@ function rtcSupported() {
     return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 }
 
+const AUDIO_CONSTRAINTS = {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
+};
+
 async function pollCalls() {
     if (!state.token || !state.user) return;
     if (state.callsBusy) return;
@@ -2804,18 +2811,22 @@ async function startOutgoingCall(type) {
             window.AndroidBridge.startCallAudio(type);
         }
         const stream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
+            audio: AUDIO_CONSTRAINTS,
             video: type === 'video' ? { facingMode: 'user' } : false
         });
         state.localStream = stream;
         const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
         state.pc = pc; state.localIce = []; state.remoteIceAdded = 0;
+        state.remoteStream = new MediaStream();
         stream.getTracks().forEach((t) => pc.addTrack(t, stream));
         pc.onicecandidate = (e) => {
             if (e.candidate) { state.localIce.push(e.candidate.toJSON()); scheduleCallPatch(); }
         };
         pc.ontrack = (e) => {
-            if (e.streams && e.streams[0]) { state.remoteStream = e.streams[0]; attachRemoteStream(); }
+            if (e.track && !state.remoteStream.getTracks().some(t => t.id === e.track.id)) {
+                state.remoteStream.addTrack(e.track);
+            }
+            attachRemoteStream();
         };
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -2844,18 +2855,22 @@ async function acceptCall(call) {
     const peer = call.peer || { name: 'Inconnu', phone: '' };
     const type = call.type === 'video' ? 'video' : 'audio';
     const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
+        audio: AUDIO_CONSTRAINTS,
         video: type === 'video' ? { facingMode: 'user' } : false
     });
     state.localStream = stream;
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     state.pc = pc; state.localIce = []; state.remoteIceAdded = 0;
+    state.remoteStream = new MediaStream();
     stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     pc.onicecandidate = (e) => {
         if (e.candidate) { state.localIce.push(e.candidate.toJSON()); scheduleCallPatch(); }
     };
     pc.ontrack = (e) => {
-        if (e.streams && e.streams[0]) { state.remoteStream = e.streams[0]; attachRemoteStream(); }
+        if (e.track && !state.remoteStream.getTracks().some(t => t.id === e.track.id)) {
+            state.remoteStream.addTrack(e.track);
+        }
+        attachRemoteStream();
     };
     await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
     const answer = await pc.createAnswer();
@@ -2874,33 +2889,86 @@ function showCallUi(peer, statusText) {
     $('call-peer-name').textContent = peer.name || peer.phone || 'Appel';
     $('call-status').textContent = statusText;
     $('call-timer').textContent = '00:00';
-    $('remote-video').classList.add('hidden');
+    const rv = $('remote-video');
+    if (rv) {
+        rv.classList.add('hidden');
+        rv.removeAttribute('data-ready');
+    }
     $('local-video').classList.add('hidden');
     $('call-audio-placeholder').classList.remove('hidden');
 }
 
+// ============================================================
+// ATTACHEMENT DU FLUX DISTANT (audio toujours + vidéo seulement si prête)
+// ============================================================
 function attachRemoteStream() {
     if (!state.remoteStream || !state.call) return;
     const isVideo = state.call.type === 'video';
-    if (isVideo) {
-        const rv = $('remote-video');
-        rv.srcObject = state.remoteStream;
-        rv.muted = false;
-        rv.classList.remove('hidden');
-        $('call-audio-placeholder').classList.add('hidden');
-        try { const p = rv.play(); if (p && p.catch) p.catch(() => {}); } catch {}
-    } else {
-        if (!state.remoteAudioEl) {
-            const a = document.createElement('audio');
-            a.autoplay = true;
-            a.playsInline = true;
-            a.style.display = 'none';
-            $('call-overlay').appendChild(a);
-            state.remoteAudioEl = a;
-        }
+
+    // 1) Audio toujours joué via un élément audio dédié
+    if (!state.remoteAudioEl) {
+        const a = document.createElement('audio');
+        a.autoplay = true;
+        a.playsInline = true;
+        a.style.display = 'none';
+        $('call-overlay').appendChild(a);
+        state.remoteAudioEl = a;
+    }
+    if (state.remoteAudioEl.srcObject !== state.remoteStream) {
         state.remoteAudioEl.srcObject = state.remoteStream;
-        state.remoteAudioEl.muted = false;
-        try { const p = state.remoteAudioEl.play(); if (p && p.catch) p.catch(() => {}); } catch {}
+    }
+    state.remoteAudioEl.muted = false;
+    const ap = state.remoteAudioEl.play();
+    if (ap && ap.catch) ap.catch(() => {});
+
+    if (isVideo) {
+        const tryShowVideo = () => {
+            const rv = $('remote-video');
+            if (!rv) return;
+            const vTracks = state.remoteStream.getVideoTracks();
+            const hasLiveVideo = vTracks.length > 0 && vTracks.some(t => t.readyState === 'live');
+
+            if (!hasLiveVideo) {
+                rv.classList.add('hidden');
+                rv.removeAttribute('data-ready');
+                return;
+            }
+            if (rv.srcObject !== state.remoteStream) rv.srcObject = state.remoteStream;
+            rv.muted = true; // audio déjà géré par <audio>
+            rv.playsInline = true;
+            rv.classList.remove('hidden');
+            rv.setAttribute('data-ready', '0');
+
+            rv.addEventListener('playing', () => {
+                rv.setAttribute('data-ready', '1');
+                $('call-audio-placeholder').classList.add('hidden');
+            }, { once: true });
+
+            const p = rv.play();
+            if (p && p.catch) p.catch(() => {
+                rv.muted = true;
+                rv.play().then(() => {
+                    rv.setAttribute('data-ready', '1');
+                    $('call-audio-placeholder').classList.add('hidden');
+                }).catch(() => {});
+            });
+        };
+
+        tryShowVideo();
+        try { state.remoteStream.onaddtrack = tryShowVideo; } catch {}
+        if (!state.videoCheckInt) {
+            state.videoCheckInt = setInterval(tryShowVideo, 400);
+        }
+        // Placeholder visible tant que la vidéo n'est pas prête
+        if ($('remote-video')?.getAttribute('data-ready') !== '1') {
+            $('call-audio-placeholder').classList.remove('hidden');
+        }
+    } else {
+        const rv = $('remote-video');
+        if (rv) {
+            rv.classList.add('hidden');
+            rv.removeAttribute('data-ready');
+        }
         $('call-audio-placeholder').classList.remove('hidden');
     }
 }
@@ -2982,6 +3050,10 @@ $('btn-call-end').addEventListener('click', async () => {
 });
 
 function cleanupCall(updateUi = true) {
+    if (state.videoCheckInt) {
+        clearInterval(state.videoCheckInt);
+        state.videoCheckInt = null;
+    }
     clearTimeout(state.icePatchTimer);
     if (state.callTimerInt) { clearInterval(state.callTimerInt); state.callTimerInt = null; }
     if (state.localStream) {
@@ -3013,7 +3085,8 @@ function cleanupCall(updateUi = true) {
     if (updateUi) {
         $('call-overlay').classList.add('hidden');
         $('incoming-call-overlay').classList.add('hidden');
-        $('remote-video').srcObject = null;
+        const rv = $('remote-video');
+        if (rv) { rv.srcObject = null; rv.classList.add('hidden'); rv.removeAttribute('data-ready'); }
         $('local-video').srcObject = null;
         $('btn-call-mute').classList.remove('active');
         $('btn-call-mute').innerHTML = '<i class="fa-solid fa-microphone"></i>';
@@ -3034,46 +3107,51 @@ window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
     if (state.incomingCall && state.incomingCall.id === callId) return;
     if (state.call) return;
 
-    let fullCall = null;
-    let callExists = true;
+    // Affichage immédiat avec les données de la notification
+    const provisionalCall = {
+        id: callId,
+        type: 'audio',
+        status: 'ringing',
+        callerId: callerId || '',
+        peer: { id: callerId || '', name: callerName || 'Inconnu', phone: '' },
+        offer: null,
+        _provisional: true
+    };
+    state.incomingCall = provisionalCall;
+    showIncomingCall(provisionalCall);
+
+    // Puis on récupère les données complètes (offre SDP, type, peer)
     try {
         const data = await api(`/calls?id=${encodeURIComponent(callId)}`);
-        if (data && data.call) fullCall = data.call;
-        else callExists = false;
+        if (data && data.call) {
+            if (state.incomingCall && state.incomingCall.id === callId) {
+                const fullCall = data.call;
+                if (!fullCall.peer && fullCall.callerId) {
+                    try {
+                        const ud = await api(`/user?id=${encodeURIComponent(fullCall.callerId)}`);
+                        if (ud && ud.user) fullCall.peer = ud.user;
+                    } catch {}
+                }
+                fullCall._provisional = false;
+                state.incomingCall = fullCall;
+                showIncomingCall(fullCall);
+            }
+        } else if (state.incomingCall && state.incomingCall.id === callId) {
+            state.incomingCall = null;
+            $('incoming-call-overlay').classList.add('hidden');
+            stopWebRingtone();
+        }
     } catch (err) {
-        if (err.status === 404) callExists = false;
+        if (err && err.status === 404 && state.incomingCall && state.incomingCall.id === callId) {
+            state.incomingCall = null;
+            $('incoming-call-overlay').classList.add('hidden');
+            stopWebRingtone();
+        }
     }
-
-    if (!callExists) return;
-
-    let peer = fullCall?.peer || null;
-    if (!peer && callerId) {
-        try {
-            const ud = await api(`/user?id=${encodeURIComponent(callerId)}`);
-            if (ud && ud.user) peer = ud.user;
-        } catch {}
-    }
-    if (!peer) {
-        peer = { id: callerId || '', name: callerName || 'Inconnu', phone: '' };
-    }
-
-    const call = {
-        id: callId,
-        type: (fullCall && fullCall.type) || 'audio',
-        status: 'ringing',
-        callerId: fullCall?.callerId || callerId,
-        calleeId: fullCall?.calleeId || state.user.id,
-        peer: peer,
-        offer: fullCall?.offer || null,
-        _fromNative: true
-    };
-
-    state.incomingCall = call;
-    showIncomingCall(call);
 };
 
 // ============================================================
-// DÉMARRAGE ROBUSTE
+// DÉMARRAGE RAPIDE
 // ============================================================
 async function boot() {
     if (state.booted) return;
@@ -3120,29 +3198,31 @@ async function boot() {
         }
     });
 
-    let restored = false;
     if (state.token && state.user) {
-        try {
-            const me = await api('/me');
-            state.user = me.user;
-            localStorage.setItem(USER_KEY, JSON.stringify(state.user));
-            restored = true;
-        } catch (err) {
-            if (err.status === 401 || err.status === 403) clearSession();
-            else restored = true;
-        }
-    }
-
-    if (restored && state.token && state.user) {
         applyTheme(state.user.theme);
         applyChatBg();
         await enterApp();
+        hideBootSplash(splash);
+
+        // Rafraîchissement utilisateur en arrière-plan (non bloquant)
+        api('/me').then(me => {
+            if (!me || !me.user) return;
+            state.user = me.user;
+            localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+            refreshUserUi();
+            applyTheme(state.user.theme);
+            applyChatBg();
+        }).catch(err => {
+            if (err.status === 401 || err.status === 403) {
+                clearSession();
+                showAuthScreen();
+            }
+        });
     } else {
         applyTheme('midnight');
         showAuthScreen();
+        hideBootSplash(splash);
     }
-
-    hideBootSplash(splash);
 }
 
 window.addEventListener('beforeunload', () => { cleanupCall(false); });
