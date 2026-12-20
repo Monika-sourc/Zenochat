@@ -919,7 +919,7 @@ async function enterApp() {
     try { history.replaceState({ zc: 'home' }, '', location.href); } catch {}
     showHomeScreen();
     restoreChatsCache();
-    renderChats(true);
+    renderChats();   // Utilise la signature → skip si rien n'a changé
     startAllPolling();
     syncNativeAuth();
     await loadChats(true);
@@ -1062,7 +1062,8 @@ async function loadChats(silent = true) {
         const data = await api('/chats');
         state.chats = data.chats || [];
         saveChatsCache();
-        renderChats(true);
+        // FIX : ne plus forcer — la signature détecte si quelque chose a changé
+        renderChats();
         detectNewIncomingAndAlert();
     } catch (err) {
         if (err.status === 401) {
@@ -1103,6 +1104,9 @@ function renderChats(force = false) {
     if (!force && sig === state.chatsSig) return;
     state.chatsSig = sig;
 
+    // FIX : préserver la position de scroll lors du re-rendu
+    const prevScroll = list.scrollTop;
+
     if (!state.chats.length) {
         list.innerHTML = `
             <div class="empty-state">
@@ -1142,6 +1146,9 @@ function renderChats(force = false) {
         if (chat && av) applyAvatar(av, chat.user);
         el.addEventListener('click', () => { if (chat) openChat(chat.user); });
     });
+
+    // Restaure le scroll si l'utilisateur avait scrollé
+    if (prevScroll > 0) list.scrollTop = prevScroll;
 }
 
 // ============================================================
@@ -2905,7 +2912,6 @@ function attachRemoteStream() {
     if (!state.remoteStream || !state.call) return;
     const isVideo = state.call.type === 'video';
 
-    // 1) Audio toujours joué via un élément audio dédié
     if (!state.remoteAudioEl) {
         const a = document.createElement('audio');
         a.autoplay = true;
@@ -2923,8 +2929,10 @@ function attachRemoteStream() {
 
     if (isVideo) {
         const tryShowVideo = () => {
+            if (!state.remoteStream) return;
             const rv = $('remote-video');
             if (!rv) return;
+
             const vTracks = state.remoteStream.getVideoTracks();
             const hasLiveVideo = vTracks.length > 0 && vTracks.some(t => t.readyState === 'live');
 
@@ -2933,8 +2941,18 @@ function attachRemoteStream() {
                 rv.removeAttribute('data-ready');
                 return;
             }
+
+            // FIX : si déjà prête, ne rien refaire (évite le clignotement)
+            if (rv.getAttribute('data-ready') === '1') {
+                if (state.videoCheckInt) {
+                    clearInterval(state.videoCheckInt);
+                    state.videoCheckInt = null;
+                }
+                return;
+            }
+
             if (rv.srcObject !== state.remoteStream) rv.srcObject = state.remoteStream;
-            rv.muted = true; // audio déjà géré par <audio>
+            rv.muted = true;
             rv.playsInline = true;
             rv.classList.remove('hidden');
             rv.setAttribute('data-ready', '0');
@@ -2942,6 +2960,10 @@ function attachRemoteStream() {
             rv.addEventListener('playing', () => {
                 rv.setAttribute('data-ready', '1');
                 $('call-audio-placeholder').classList.add('hidden');
+                if (state.videoCheckInt) {
+                    clearInterval(state.videoCheckInt);
+                    state.videoCheckInt = null;
+                }
             }, { once: true });
 
             const p = rv.play();
@@ -2950,6 +2972,10 @@ function attachRemoteStream() {
                 rv.play().then(() => {
                     rv.setAttribute('data-ready', '1');
                     $('call-audio-placeholder').classList.add('hidden');
+                    if (state.videoCheckInt) {
+                        clearInterval(state.videoCheckInt);
+                        state.videoCheckInt = null;
+                    }
                 }).catch(() => {});
             });
         };
@@ -2958,10 +2984,6 @@ function attachRemoteStream() {
         try { state.remoteStream.onaddtrack = tryShowVideo; } catch {}
         if (!state.videoCheckInt) {
             state.videoCheckInt = setInterval(tryShowVideo, 400);
-        }
-        // Placeholder visible tant que la vidéo n'est pas prête
-        if ($('remote-video')?.getAttribute('data-ready') !== '1') {
-            $('call-audio-placeholder').classList.remove('hidden');
         }
     } else {
         const rv = $('remote-video');
@@ -3107,7 +3129,6 @@ window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
     if (state.incomingCall && state.incomingCall.id === callId) return;
     if (state.call) return;
 
-    // Affichage immédiat avec les données de la notification
     const provisionalCall = {
         id: callId,
         type: 'audio',
@@ -3120,7 +3141,6 @@ window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
     state.incomingCall = provisionalCall;
     showIncomingCall(provisionalCall);
 
-    // Puis on récupère les données complètes (offre SDP, type, peer)
     try {
         const data = await api(`/calls?id=${encodeURIComponent(callId)}`);
         if (data && data.call) {
@@ -3204,7 +3224,6 @@ async function boot() {
         await enterApp();
         hideBootSplash(splash);
 
-        // Rafraîchissement utilisateur en arrière-plan (non bloquant)
         api('/me').then(me => {
             if (!me || !me.user) return;
             state.user = me.user;
