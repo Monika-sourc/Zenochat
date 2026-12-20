@@ -1,9 +1,10 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Alerte in-app)
-// Worker v3 + Pont natif Android (FCM + notifications)
+// Worker v3 + Pont natif Android (FCM + notifications + appels plein écran)
 // + Menu 3 points + Barre du bas en carte + Profil dédié
 // + Paramètres en cartes avec crayon (édition à la demande)
-// + Profil destinataire en lecture seule (infos publiques)
+// + Profil destinataire en lecture seule
+// + Appels entrants même application fermée + audio bidirectionnel
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -69,6 +70,7 @@ const state = {
     uploadingMedia: false,
     pendingChatId: null,
     pendingChatFocusReply: false,
+    pendingIncomingCall: null,
     incomingCall: null,
     call: null,
     pc: null,
@@ -224,6 +226,51 @@ function themeLabel(theme) {
 function userPublicProfile() {
     const u = state.user || {};
     return (u.profile && typeof u.profile === 'object') ? u.profile : {};
+}
+
+// ============================================================
+// SONNERIE WEB (secours pour PWA sans APK)
+// ============================================================
+let webRingtoneCtx = null;
+let webRingtoneInterval = null;
+
+function startWebRingtone() {
+    if (window.AndroidBridge) return;
+    if (webRingtoneInterval) return;
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        webRingtoneCtx = new Ctx();
+        const beep = () => {
+            try {
+                if (!webRingtoneCtx) return;
+                const o = webRingtoneCtx.createOscillator();
+                const g = webRingtoneCtx.createGain();
+                o.type = 'sine';
+                o.frequency.value = 880;
+                g.gain.value = 0.15;
+                o.connect(g);
+                g.connect(webRingtoneCtx.destination);
+                o.start();
+                setTimeout(() => { try { o.stop(); } catch {} }, 420);
+            } catch {}
+        };
+        beep();
+        webRingtoneInterval = setInterval(beep, 1500);
+    } catch {}
+}
+
+function stopWebRingtone() {
+    if (webRingtoneInterval) {
+        clearInterval(webRingtoneInterval);
+        webRingtoneInterval = null;
+    }
+    try {
+        if (webRingtoneCtx) {
+            webRingtoneCtx.close();
+            webRingtoneCtx = null;
+        }
+    } catch {}
 }
 
 // ============================================================
@@ -876,6 +923,7 @@ async function enterApp() {
     syncNativeAuth();
     await loadChats(true);
     await processPendingChat();
+    processPendingIncomingCall();
     if (isStandaloneMode()) setTimeout(() => { tryAutoEnablePush(); }, 600);
 }
 
@@ -900,6 +948,14 @@ async function processPendingChat() {
     state.pendingChatId = null;
     state.pendingChatFocusReply = false;
     await openChatById(cid, { focusReply });
+}
+
+function processPendingIncomingCall() {
+    if (!state.pendingIncomingCall) return;
+    if (!state.user || !state.token) return;
+    const p = state.pendingIncomingCall;
+    state.pendingIncomingCall = null;
+    window.ZenoHandleIncomingCall(p.callId, p.callerId, p.callerName);
 }
 
 async function openChatById(userId, opts = {}) {
@@ -2038,7 +2094,7 @@ function setupImageEditorEvents() {
 }
 
 // ============================================================
-// PROFIL DE L'AUTRE (LECTURE SEULE — INFOS PUBLIQUES)
+// PROFIL DE L'AUTRE (LECTURE SEULE)
 // ============================================================
 function renderPublicProfileFields(user) {
     const container = $('profile-modal-fields');
@@ -2091,7 +2147,6 @@ function openProfileUi() {
     $('profile-modal').classList.remove('hidden');
     pushNav('profile');
 
-    // Recharge les infos publiques à jour du destinataire (lecture seule)
     (async () => {
         try {
             const data = await api(`/user?id=${encodeURIComponent(u.id)}`);
@@ -2180,7 +2235,7 @@ $('settings-screen').addEventListener('click', (e) => {
 });
 
 // ============================================================
-// MÉDIAS DANS PARAMÈTRES (avatars / backgrounds)
+// MÉDIAS DANS PARAMÈTRES
 // ============================================================
 function renderSettingsMedia() {
     const u = state.user;
@@ -2659,6 +2714,12 @@ async function pollCalls() {
             if (state.incomingCall) {
                 state.incomingCall = null;
                 $('incoming-call-overlay').classList.add('hidden');
+                stopWebRingtone();
+                try {
+                    if (window.AndroidBridge && window.AndroidBridge.stopIncomingRingtoneNative) {
+                        window.AndroidBridge.stopIncomingRingtoneNative();
+                    }
+                } catch {}
             }
             return;
         }
@@ -2670,6 +2731,7 @@ async function pollCalls() {
         } else if (call.status === 'ringing' && call.callerId !== state.user.id && state.incomingCall && state.incomingCall.id === call.id) {
             state.incomingCall = null;
             $('incoming-call-overlay').classList.add('hidden');
+            stopWebRingtone();
         }
     } catch (err) {} finally { state.callsBusy = false; }
 }
@@ -2680,14 +2742,26 @@ function showIncomingCall(call) {
     $('incoming-call-type').textContent = call.type === 'video' ? 'Appel vidéo entrant...' : 'Appel audio entrant...';
     applyAvatar($('incoming-caller-avatar'), peer);
     $('incoming-call-overlay').classList.remove('hidden');
+    startWebRingtone();
 }
 
 async function rejectIncomingCall() {
     const call = state.incomingCall;
-    if (!call) { $('incoming-call-overlay').classList.add('hidden'); return; }
+    stopWebRingtone();
+    try {
+        if (window.AndroidBridge && window.AndroidBridge.rejectIncomingCallNative) {
+            window.AndroidBridge.rejectIncomingCallNative();
+        }
+    } catch {}
+    if (!call) {
+        $('incoming-call-overlay').classList.add('hidden');
+        return;
+    }
     $('incoming-call-overlay').classList.add('hidden');
     state.incomingCall = null;
-    try { await api('/calls', { method: 'PATCH', body: { id: call.id, status: 'rejected' } }); } catch {}
+    try {
+        await api('/calls', { method: 'PATCH', body: { id: call.id, status: 'rejected' } });
+    } catch {}
 }
 
 $('btn-call-reject').addEventListener('click', rejectIncomingCall);
@@ -2697,8 +2771,25 @@ $('btn-call-accept').addEventListener('click', async () => {
     if (!call) return;
     $('incoming-call-overlay').classList.add('hidden');
     state.incomingCall = null;
-    try { await acceptCall(call); }
-    catch (err) { showToast(err.message || "Impossible d'accepter l'appel", 'error'); cleanupCall(true); }
+    stopWebRingtone();
+    try {
+        if (!call.offer) {
+            const data = await api(`/calls?id=${encodeURIComponent(call.id)}`);
+            if (data && data.call) {
+                call.offer = data.call.offer;
+                call.type = data.call.type;
+                if (data.call.peer) call.peer = data.call.peer;
+                call.callerId = data.call.callerId;
+                call.calleeId = data.call.calleeId;
+                call.status = data.call.status;
+            }
+        }
+        if (!call.offer) throw new Error('Appel introuvable ou terminé');
+        await acceptCall(call);
+    } catch (err) {
+        showToast(err.message || "Impossible d'accepter l'appel", 'error');
+        cleanupCall(true);
+    }
 });
 
 $('btn-audio-call').addEventListener('click', () => startOutgoingCall('audio'));
@@ -2709,6 +2800,9 @@ async function startOutgoingCall(type) {
     if (!state.activeChatUser || state.call) return;
     const peer = state.activeChatUser;
     try {
+        if (window.AndroidBridge && window.AndroidBridge.startCallAudio) {
+            window.AndroidBridge.startCallAudio(type);
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
             video: type === 'video' ? { facingMode: 'user' } : false
@@ -2738,6 +2832,15 @@ async function startOutgoingCall(type) {
 }
 
 async function acceptCall(call) {
+    try {
+        if (window.AndroidBridge && window.AndroidBridge.acceptIncomingCallNative) {
+            window.AndroidBridge.acceptIncomingCallNative();
+        }
+        if (window.AndroidBridge && window.AndroidBridge.startCallAudio) {
+            window.AndroidBridge.startCallAudio(call.type || 'audio');
+        }
+    } catch {}
+
     const peer = call.peer || { name: 'Inconnu', phone: '' };
     const type = call.type === 'video' ? 'video' : 'audio';
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -2782,17 +2885,22 @@ function attachRemoteStream() {
     if (isVideo) {
         const rv = $('remote-video');
         rv.srcObject = state.remoteStream;
+        rv.muted = false;
         rv.classList.remove('hidden');
         $('call-audio-placeholder').classList.add('hidden');
+        try { const p = rv.play(); if (p && p.catch) p.catch(() => {}); } catch {}
     } else {
         if (!state.remoteAudioEl) {
             const a = document.createElement('audio');
             a.autoplay = true;
+            a.playsInline = true;
             a.style.display = 'none';
             $('call-overlay').appendChild(a);
             state.remoteAudioEl = a;
         }
         state.remoteAudioEl.srcObject = state.remoteStream;
+        state.remoteAudioEl.muted = false;
+        try { const p = state.remoteAudioEl.play(); if (p && p.catch) p.catch(() => {}); } catch {}
         $('call-audio-placeholder').classList.remove('hidden');
     }
 }
@@ -2891,6 +2999,17 @@ function cleanupCall(updateUi = true) {
     state.call = null;
     state.callStartedAt = null;
     state.callMuted = false;
+
+    stopWebRingtone();
+    try {
+        if (window.AndroidBridge && window.AndroidBridge.stopCallAudio) {
+            window.AndroidBridge.stopCallAudio();
+        }
+        if (window.AndroidBridge && window.AndroidBridge.stopIncomingRingtoneNative) {
+            window.AndroidBridge.stopIncomingRingtoneNative();
+        }
+    } catch {}
+
     if (updateUi) {
         $('call-overlay').classList.add('hidden');
         $('incoming-call-overlay').classList.add('hidden');
@@ -2900,6 +3019,58 @@ function cleanupCall(updateUi = true) {
         $('btn-call-mute').innerHTML = '<i class="fa-solid fa-microphone"></i>';
     }
 }
+
+// ============================================================
+// HOOK NATIF : appel entrant via notification plein écran
+// ============================================================
+window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
+    if (!callId) return;
+
+    if (!state.user || !state.token) {
+        state.pendingIncomingCall = { callId, callerId, callerName };
+        return;
+    }
+
+    if (state.incomingCall && state.incomingCall.id === callId) return;
+    if (state.call) return;
+
+    let fullCall = null;
+    let callExists = true;
+    try {
+        const data = await api(`/calls?id=${encodeURIComponent(callId)}`);
+        if (data && data.call) fullCall = data.call;
+        else callExists = false;
+    } catch (err) {
+        if (err.status === 404) callExists = false;
+    }
+
+    if (!callExists) return;
+
+    let peer = fullCall?.peer || null;
+    if (!peer && callerId) {
+        try {
+            const ud = await api(`/user?id=${encodeURIComponent(callerId)}`);
+            if (ud && ud.user) peer = ud.user;
+        } catch {}
+    }
+    if (!peer) {
+        peer = { id: callerId || '', name: callerName || 'Inconnu', phone: '' };
+    }
+
+    const call = {
+        id: callId,
+        type: (fullCall && fullCall.type) || 'audio',
+        status: 'ringing',
+        callerId: fullCall?.callerId || callerId,
+        calleeId: fullCall?.calleeId || state.user.id,
+        peer: peer,
+        offer: fullCall?.offer || null,
+        _fromNative: true
+    };
+
+    state.incomingCall = call;
+    showIncomingCall(call);
+};
 
 // ============================================================
 // DÉMARRAGE ROBUSTE
