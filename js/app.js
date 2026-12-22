@@ -1,7 +1,7 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Appels)
 // Worker v3 + Pont natif Android (FCM + notifications + appels plein écran)
-// FIX v2 : audio/vidéo bidirectionnels (WebRTC)
+// FIX v3 : appels audio/vidéo bidirectionnels + appui long + copie
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -1305,6 +1305,9 @@ function buildMessageRow(m) {
     row.className = 'msg-row ' + (m.fromMe ? 'me' : 'other');
     row.dataset.msgId = m.id;
 
+    // Appel log (manqué / répondu) — pas éditable
+    const isCallMsg = typeof m.content === 'string' && /^📞|^📹/.test(m.content);
+
     let inner = '';
     if (m.deleted) inner = `<div class="msg-bubble msg-deleted">Message supprimé</div>`;
     else {
@@ -1313,7 +1316,7 @@ function buildMessageRow(m) {
         else if (m.mediaId && m.mediaType === 'video') mediaHtml = `<div class="msg-media-wrap"><video class="msg-media-video" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></video></div>`;
         else if (m.mediaId && m.mediaType === 'audio') mediaHtml = `<audio class="msg-audio-player" controls preload="metadata" src="${mediaUrl(m.mediaId)}"></audio>`;
         const textHtml = m.content ? `<span>${escapeHtml(m.content)}</span>` : '';
-        inner = `<div class="msg-bubble" data-own="${m.fromMe ? '1' : '0'}" data-msg-id="${escapeHtml(m.id)}" data-has-text="${m.content ? '1' : '0'}">${mediaHtml}${textHtml}</div>`;
+        inner = `<div class="msg-bubble" data-own="${m.fromMe ? '1' : '0'}" data-msg-id="${escapeHtml(m.id)}" data-has-text="${m.content ? '1' : '0'}" ${isCallMsg ? 'data-call="1"' : ''}>${mediaHtml}${textHtml}</div>`;
     }
 
     row.innerHTML = `${inner}<div class="msg-meta">${buildMetaInner(m)}</div>`;
@@ -1409,21 +1412,56 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
     else area.scrollTop = prevScrollTop;
 }
 
+// ============================================================
+// CLIC + APPUI LONG SUR MESSAGE (FIX v3)
+// ============================================================
 function setupMessageClickDelegate() {
     const area = $('messages-area');
     if (!area || area._zcDelegated) return;
     area._zcDelegated = true;
+
+    // Tap court : uniquement pour ouvrir l'éditeur d'image
     area.addEventListener('click', (e) => {
         const imgEl = e.target.closest('.msg-media-img');
         if (imgEl) { e.stopPropagation(); openImageEditor(imgEl.dataset.mediaId); return; }
+    });
+
+    // Appui long (pointer events) pour ouvrir le menu contextuel
+    let lpTimer = null;
+    let lpStart = null;
+
+    area.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         const bubble = e.target.closest('.msg-bubble');
         if (!bubble) return;
-        if (bubble.dataset.own !== '1') return;
         if (bubble.classList.contains('msg-deleted')) return;
+        if (bubble.dataset.call === '1') return;
         if (e.target.closest('audio, video, img, a, button')) return;
-        e.stopPropagation();
-        openMsgActionMenu(bubble.dataset.msgId, bubble.dataset.hasText === '1');
+
+        lpStart = { x: e.clientX, y: e.clientY };
+        clearTimeout(lpTimer);
+        lpTimer = setTimeout(() => {
+            lpTimer = null;
+            openMsgActionMenu(
+                bubble.dataset.msgId,
+                bubble.dataset.hasText === '1',
+                bubble.dataset.own === '1'
+            );
+            try { if (navigator.vibrate) navigator.vibrate(30); } catch {}
+        }, 450);
     });
+
+    area.addEventListener('pointermove', (e) => {
+        if (!lpTimer || !lpStart) return;
+        const dx = Math.abs(e.clientX - lpStart.x);
+        const dy = Math.abs(e.clientY - lpStart.y);
+        if (dx > 10 || dy > 10) { clearTimeout(lpTimer); lpTimer = null; }
+    });
+
+    const cancelLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } lpStart = null; };
+    area.addEventListener('pointerup', cancelLp);
+    area.addEventListener('pointercancel', cancelLp);
+    area.addEventListener('pointerleave', cancelLp);
 }
 
 // ============================================================
@@ -1466,13 +1504,18 @@ $('message-input').addEventListener('input', (e) => {
 });
 
 // ============================================================
-// MENU ACTION MESSAGE
+// MENU ACTION MESSAGE (FIX v3 : copie + appui long)
 // ============================================================
-function openMsgActionMenu(msgId, hasText) {
+function openMsgActionMenu(msgId, hasText, isOwn) {
     state.selectedMsgId = msgId;
     const menu = $('msg-action-menu');
     if (!menu) return;
-    $('btn-msg-edit').style.display = hasText ? 'flex' : 'none';
+    const copyBtn = $('btn-msg-copy');
+    if (copyBtn) copyBtn.style.display = hasText ? 'flex' : 'none';
+    const editBtn = $('btn-msg-edit');
+    if (editBtn) editBtn.style.display = (hasText && isOwn) ? 'flex' : 'none';
+    const delBtn = $('btn-msg-delete');
+    if (delBtn) delBtn.style.display = isOwn ? 'flex' : 'none';
     menu.classList.remove('hidden');
 }
 
@@ -1489,6 +1532,7 @@ $('btn-msg-edit').addEventListener('click', () => {
     if (!id) return;
     const msg = state.activeMessages.find((m) => m.id === id);
     if (!msg || !msg.content) { showToast('Ce message ne contient pas de texte à modifier', 'error'); return; }
+    if (!msg.fromMe) { showToast('Vous ne pouvez modifier que vos propres messages', 'error'); return; }
     state.editingMsgId = id;
     const input = $('edit-input');
     input.value = msg.content;
@@ -1535,6 +1579,40 @@ document.addEventListener('click', (e) => {
     const menu = $('msg-action-menu');
     if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('.msg-bubble')) hideMsgActionMenu();
 });
+
+// Injection du bouton "Copier" dans le menu (FIX v3)
+function ensureCopyButton() {
+    const menu = $('msg-action-menu');
+    if (!menu || $('btn-msg-copy')) return;
+    const copyBtn = document.createElement('button');
+    copyBtn.id = 'btn-msg-copy';
+    copyBtn.type = 'button';
+    copyBtn.innerHTML = '<i class="fa-solid fa-copy"></i> Copier';
+    menu.insertBefore(copyBtn, menu.firstChild);
+    copyBtn.addEventListener('click', async () => {
+        const id = state.selectedMsgId;
+        if (!id) return;
+        const msg = state.activeMessages.find((m) => m.id === id);
+        if (!msg || !msg.content) { showToast('Rien à copier', 'error'); return; }
+        try {
+            await navigator.clipboard.writeText(msg.content);
+            showToast('Message copié', 'success');
+        } catch {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = msg.content;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                ta.remove();
+                showToast('Message copié', 'success');
+            } catch { showToast('Copie non supportée', 'error'); }
+        }
+        hideMsgActionMenu();
+    });
+}
 
 // ============================================================
 // MÉDIAS
@@ -2676,7 +2754,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ============================================================
-// APPELS — FIX AUDIO/VIDÉO
+// APPELS — FIX v3 AUDIO/VIDÉO + ICE RETRY
 // ============================================================
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -2687,9 +2765,6 @@ function rtcSupported() {
     return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 }
 
-// ============================================================
-// HELPERS AUDIO/VIDÉO — FIX
-// ============================================================
 async function getAudioVideoStream(type) {
     try {
         return await navigator.mediaDevices.getUserMedia({
@@ -2863,6 +2938,17 @@ async function startOutgoingCall(type) {
             $('local-video').srcObject = stream;
             $('local-video').classList.remove('hidden');
         }
+
+        // ✅ FIX CRITIQUE : envoyer les candidats ICE déjà collectés AVANT que state.call soit prêt
+        if (state.localIce.length > 0) scheduleCallPatch();
+
+        // ✅ FIX : marquer "missed" si la sonnerie dure > 45s sans réponse
+        const outgoingCallId = data.call.id;
+        setTimeout(() => {
+            if (state.call && state.call.id === outgoingCallId && state.call.status === 'ringing') {
+                api('/calls', { method: 'PATCH', body: { id: outgoingCallId, status: 'missed' } }).catch(() => {});
+            }
+        }, 45000);
     } catch (err) {
         console.error('[CALLER] startOutgoingCall erreur:', err);
         cleanupCall(true);
@@ -2939,6 +3025,9 @@ async function acceptCall(call) {
         body: { id: call.id, status: 'accepted', answer: pc.localDescription }
     });
 
+    // ✅ FIX : envoyer candidats ICE collectés immédiatement après setLocalDescription
+    if (state.localIce.length > 0) scheduleCallPatch();
+
     if (state.remoteStream.getTracks().length > 0) {
         attachRemoteStream();
     }
@@ -2958,7 +3047,7 @@ function showCallUi(peer, statusText) {
     $('call-audio-placeholder').classList.remove('hidden');
 }
 
-// ★ FIX : audio off-screen (pas display:none) + video démutée
+// ★ FIX v3 : vidéo TOUJOURS affichée dès qu'un flux existe (audio actif même sans piste vidéo)
 function attachRemoteStream() {
     if (!state.remoteStream || !state.call) return;
     const isVideo = state.call.type === 'video';
@@ -2971,15 +3060,6 @@ function attachRemoteStream() {
             state.remoteAudioEl = null;
         }
         if (!rv) return;
-        const vTracks = state.remoteStream.getVideoTracks();
-        const hasVideo = vTracks.some(t => t.readyState === 'live');
-
-        if (!hasVideo) {
-            rv.classList.add('hidden');
-            rv.removeAttribute('data-ready');
-            if (placeholder) placeholder.classList.remove('hidden');
-            return;
-        }
 
         if (rv.srcObject !== state.remoteStream) rv.srcObject = state.remoteStream;
         rv.muted = false;
@@ -2991,10 +3071,10 @@ function attachRemoteStream() {
         const p = rv.play();
         if (p && p.catch) {
             p.catch((err) => {
-                console.warn('video.play() échoué, tentative muted puis unmute:', err);
+                console.warn('[CALL] video.play() échoué, tentative muted:', err);
                 rv.muted = true;
                 rv.play().then(() => {
-                    setTimeout(() => { try { rv.muted = false; } catch {} }, 150);
+                    setTimeout(() => { try { rv.muted = false; } catch {} }, 250);
                 }).catch(() => {});
             });
         }
@@ -3015,7 +3095,14 @@ function attachRemoteStream() {
         }
         state.remoteAudioEl.muted = false;
         const ap = state.remoteAudioEl.play();
-        if (ap && ap.catch) ap.catch(() => {});
+        if (ap && ap.catch) {
+            ap.catch(() => {
+                state.remoteAudioEl.muted = true;
+                state.remoteAudioEl.play().then(() => {
+                    setTimeout(() => { try { state.remoteAudioEl.muted = false; } catch {} }, 250);
+                }).catch(() => {});
+            });
+        }
     }
 }
 
@@ -3061,12 +3148,19 @@ async function pollActiveCall() {
     }
 }
 
+// ★ FIX v3 : retry automatique si un candidat échoue + ne pas incrémenter en cas d'échec
 async function processRemoteIce(list) {
     if (!state.pc || !Array.isArray(list)) return;
+    if (!state.pc.currentRemoteDescription) return;
     while (state.remoteIceAdded < list.length) {
-        const cand = list[state.remoteIceAdded++];
-        try { await state.pc.addIceCandidate(new RTCIceCandidate(cand)); }
-        catch (e) { /* candidat prématuré */ }
+        const cand = list[state.remoteIceAdded];
+        try {
+            await state.pc.addIceCandidate(new RTCIceCandidate(cand));
+            state.remoteIceAdded++;
+        } catch (e) {
+            console.warn('[ICE] candidat en échec, retry au prochain poll', e);
+            break;
+        }
     }
 }
 
@@ -3194,6 +3288,7 @@ async function boot() {
     const splash = showBootSplash();
     consumeChatParamFromUrl();
     setupMessageClickDelegate();
+    ensureCopyButton();
     setupImageEditorEvents();
     setupInstallUi();
     setupTopMenu();
