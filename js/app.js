@@ -1,7 +1,7 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Appels)
 // Worker v5 + Pont natif Android (FCM + notifications + appels plein écran)
-// FIX v4 : appels audio/vidéo bidirectionnels + appui long + copie + autoAccept
+// FIX v5 : TURN + audio séparé + vidéo muette + attente vraie frame vidéo
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -2750,11 +2750,26 @@ if ('serviceWorker' in navigator) {
 }
 
 // ============================================================
-// APPELS — FIX v4
+// APPELS — FIX v5 (TURN + vidéo muette + audio séparé + vraie frame)
 // ============================================================
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun1.l.google.com:19302' },
+    {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+    },
+    {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+    },
+    {
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+    }
 ];
 
 function rtcSupported() {
@@ -2779,7 +2794,18 @@ async function getAudioVideoStream(type) {
 function logPc(label, pc) {
     if (!pc) return;
     try {
-        pc.onconnectionstatechange = () => console.log(`[${label}] connectionState:`, pc.connectionState);
+        pc.onconnectionstatechange = () => {
+            console.log(`[${label}] connectionState:`, pc.connectionState);
+            const el = $('call-status');
+            if (!el) return;
+            if (pc.connectionState === 'connected') {
+                el.textContent = 'Connecté';
+            } else if (pc.connectionState === 'failed') {
+                el.textContent = 'Connexion échouée';
+            } else if (pc.connectionState === 'disconnected') {
+                el.textContent = 'Connexion interrompue...';
+            }
+        };
         pc.oniceconnectionstatechange = () => console.log(`[${label}] iceConnectionState:`, pc.iceConnectionState);
         pc.onicegatheringstatechange = () => console.log(`[${label}] iceGatheringState:`, pc.iceGatheringState);
     } catch {}
@@ -2915,7 +2941,7 @@ async function startOutgoingCall(type) {
             if (e.track && !state.remoteStream.getTracks().some(t => t.id === e.track.id)) {
                 state.remoteStream.addTrack(e.track);
             }
-            attachRemoteStream();
+            attachRemoteStream(e.track.kind === 'video');
         };
 
         const offer = await pc.createOffer();
@@ -2994,13 +3020,13 @@ async function acceptCall(call) {
         if (e.track && !state.remoteStream.getTracks().some(t => t.id === e.track.id)) {
             state.remoteStream.addTrack(e.track);
         }
-        attachRemoteStream();
+        attachRemoteStream(e.track.kind === 'video');
     };
 
     state.call = { id: call.id, type, role: 'callee', peer, status: 'accepted' };
     state.callStartedAt = Date.now();
 
-    showCallUi(peer, 'Connecté');
+    showCallUi(peer, 'Connexion...');
     $('call-overlay').classList.remove('hidden');
     startCallTimer();
     if (type === 'video') {
@@ -3018,10 +3044,6 @@ async function acceptCall(call) {
     });
 
     if (state.localIce.length > 0) scheduleCallPatch();
-
-    if (state.remoteStream.getTracks().length > 0) {
-        attachRemoteStream();
-    }
 }
 
 function showCallUi(peer, statusText) {
@@ -3033,67 +3055,99 @@ function showCallUi(peer, statusText) {
     if (rv) {
         rv.classList.add('hidden');
         rv.removeAttribute('data-ready');
+        try { rv.srcObject = null; } catch {}
     }
     $('local-video').classList.add('hidden');
     $('call-audio-placeholder').classList.remove('hidden');
 }
 
-function attachRemoteStream() {
+// ============================================================
+// FIX v5 : AUDIO SÉPARÉ + VIDÉO MUTED + ATTENTE VRAIE FRAME
+// ============================================================
+function ensureRemoteAudioEl() {
+    if (state.remoteAudioEl) return state.remoteAudioEl;
+    const a = document.createElement('audio');
+    a.autoplay = true;
+    a.playsInline = true;
+    a.style.cssText = 'position: fixed; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0.01; pointer-events: none;';
+    $('call-overlay')?.appendChild(a);
+    state.remoteAudioEl = a;
+    return a;
+}
+
+function attachRemoteStream(forceVideoReassign = false) {
     if (!state.remoteStream || !state.call) return;
     const isVideo = state.call.type === 'video';
     const rv = $('remote-video');
     const placeholder = $('call-audio-placeholder');
 
-    if (isVideo) {
-        if (state.remoteAudioEl) {
-            try { state.remoteAudioEl.srcObject = null; state.remoteAudioEl.remove(); } catch {}
-            state.remoteAudioEl = null;
-        }
-        if (!rv) return;
-
-        if (rv.srcObject !== state.remoteStream) rv.srcObject = state.remoteStream;
-        rv.muted = false;
-        rv.playsInline = true;
-        rv.classList.remove('hidden');
-        rv.setAttribute('data-ready', '1');
-        if (placeholder) placeholder.classList.add('hidden');
-
-        const p = rv.play();
-        if (p && p.catch) {
-            p.catch((err) => {
-                console.warn('[CALL] video.play() échoué, tentative muted:', err);
-                rv.muted = true;
-                rv.play().then(() => {
-                    setTimeout(() => { try { rv.muted = false; } catch {} }, 250);
-                }).catch(() => {});
-            });
-        }
-    } else {
-        if (rv) { rv.classList.add('hidden'); rv.removeAttribute('data-ready'); }
-        if (placeholder) placeholder.classList.remove('hidden');
-
-        if (!state.remoteAudioEl) {
-            const a = document.createElement('audio');
-            a.autoplay = true;
-            a.playsInline = true;
-            a.style.cssText = 'position: fixed; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0.01; pointer-events: none;';
-            $('call-overlay').appendChild(a);
-            state.remoteAudioEl = a;
-        }
-        if (state.remoteAudioEl.srcObject !== state.remoteStream) {
-            state.remoteAudioEl.srcObject = state.remoteStream;
-        }
-        state.remoteAudioEl.muted = false;
-        const ap = state.remoteAudioEl.play();
+    // 1) TOUJOURS jouer l'audio via un <audio> dédié (verrouillé ou non)
+    if (state.remoteStream.getAudioTracks().length > 0) {
+        const a = ensureRemoteAudioEl();
+        if (a.srcObject !== state.remoteStream) a.srcObject = state.remoteStream;
+        a.muted = false;
+        const ap = a.play();
         if (ap && ap.catch) {
             ap.catch(() => {
-                state.remoteAudioEl.muted = true;
-                state.remoteAudioEl.play().then(() => {
-                    setTimeout(() => { try { state.remoteAudioEl.muted = false; } catch {} }, 250);
+                a.muted = true;
+                a.play().then(() => {
+                    setTimeout(() => { try { a.muted = false; } catch {} }, 250);
                 }).catch(() => {});
             });
         }
     }
+
+    // 2) Si c'est un appel vocal -> pas de vidéo
+    if (!isVideo) {
+        if (rv) { rv.classList.add('hidden'); rv.removeAttribute('data-ready'); }
+        if (placeholder) placeholder.classList.remove('hidden');
+        return;
+    }
+
+    // 3) Appel vidéo : n'afficher <video> QUE quand la vraie piste vidéo est là
+    const hasLiveVideoTrack = state.remoteStream.getVideoTracks().some(t => t.readyState === 'live');
+    if (!hasLiveVideoTrack) {
+        if (rv) {
+            rv.classList.add('hidden');
+            rv.removeAttribute('data-ready');
+        }
+        if (placeholder) placeholder.classList.remove('hidden');
+        return;
+    }
+
+    if (!rv) return;
+
+    // <video> TOUJOURS muet (le son sort déjà par remoteAudioEl)
+    rv.muted = true;
+    rv.playsInline = true;
+    rv.autoplay = true;
+
+    // Forcer Android WebView à recharger le flux quand la piste vidéo arrive après l'audio
+    if (forceVideoReassign || rv.srcObject !== state.remoteStream) {
+        try {
+            rv.srcObject = null;
+            rv.srcObject = state.remoteStream;
+            try { rv.load(); } catch {}
+        } catch {}
+    }
+
+    const tryPlayAndReveal = () => {
+        if (!state.call || state.call.type !== 'video') return;
+        const p = rv.play();
+        if (p && p.catch) p.catch(() => {});
+        if (rv.videoWidth > 0 && rv.videoHeight > 0) {
+            rv.classList.remove('hidden');
+            rv.setAttribute('data-ready', '1');
+            if (placeholder) placeholder.classList.add('hidden');
+        } else {
+            // Tant qu'aucune image réelle n'est reçue, on garde l'avatar (pas le bouton Play)
+            rv.classList.add('hidden');
+            rv.removeAttribute('data-ready');
+            if (placeholder) placeholder.classList.remove('hidden');
+            setTimeout(tryPlayAndReveal, 150);
+        }
+    };
+    tryPlayAndReveal();
 }
 
 function scheduleCallPatch() {
@@ -3125,7 +3179,8 @@ async function pollActiveCall() {
             if (call.status === 'accepted' && call.answer && state.pc && !state.pc.currentRemoteDescription) {
                 await state.pc.setRemoteDescription(new RTCSessionDescription(call.answer));
                 state.call.status = 'accepted';
-                $('call-status').textContent = 'Connecté';
+                const st = $('call-status');
+                if (st && st.textContent === 'Appel en cours...') st.textContent = 'Connexion...';
                 state.callStartedAt = Date.now();
                 startCallTimer();
             }
@@ -3217,7 +3272,7 @@ function cleanupCall(updateUi = true) {
 }
 
 // ============================================================
-// HOOK NATIF : appel entrant + autoAccept depuis la bannière
+// HOOK NATIF : appel entrant + autoAccept
 // ============================================================
 window.ZenoHandleIncomingCall = async (callId, callerId, callerName, autoAccept) => {
     if (!callId) return;
