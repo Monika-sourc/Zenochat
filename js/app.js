@@ -1,7 +1,7 @@
 // ============================================================
 // ZENOCHAT — Logique frontend complète (PWA + Push + Médias + Appels)
-// Worker v3 + Pont natif Android (FCM + notifications + appels plein écran)
-// FIX v3 : appels audio/vidéo bidirectionnels + appui long + copie
+// Worker v5 + Pont natif Android (FCM + notifications + appels plein écran)
+// FIX v4 : appels audio/vidéo bidirectionnels + appui long + copie + autoAccept
 // ============================================================
 
 const API_BASE = 'https://zenochat-api.noreplyinfo-pl.workers.dev';
@@ -953,7 +953,7 @@ function processPendingIncomingCall() {
     if (!state.user || !state.token) return;
     const p = state.pendingIncomingCall;
     state.pendingIncomingCall = null;
-    window.ZenoHandleIncomingCall(p.callId, p.callerId, p.callerName);
+    window.ZenoHandleIncomingCall(p.callId, p.callerId, p.callerName, p.autoAccept);
 }
 
 async function openChatById(userId, opts = {}) {
@@ -1305,7 +1305,6 @@ function buildMessageRow(m) {
     row.className = 'msg-row ' + (m.fromMe ? 'me' : 'other');
     row.dataset.msgId = m.id;
 
-    // Appel log (manqué / répondu) — pas éditable
     const isCallMsg = typeof m.content === 'string' && /^📞|^📹/.test(m.content);
 
     let inner = '';
@@ -1413,20 +1412,18 @@ function renderMessages(scrollBottom = false, forceRebuild = false) {
 }
 
 // ============================================================
-// CLIC + APPUI LONG SUR MESSAGE (FIX v3)
+// CLIC + APPUI LONG SUR MESSAGE
 // ============================================================
 function setupMessageClickDelegate() {
     const area = $('messages-area');
     if (!area || area._zcDelegated) return;
     area._zcDelegated = true;
 
-    // Tap court : uniquement pour ouvrir l'éditeur d'image
     area.addEventListener('click', (e) => {
         const imgEl = e.target.closest('.msg-media-img');
         if (imgEl) { e.stopPropagation(); openImageEditor(imgEl.dataset.mediaId); return; }
     });
 
-    // Appui long (pointer events) pour ouvrir le menu contextuel
     let lpTimer = null;
     let lpStart = null;
 
@@ -1504,7 +1501,7 @@ $('message-input').addEventListener('input', (e) => {
 });
 
 // ============================================================
-// MENU ACTION MESSAGE (FIX v3 : copie + appui long)
+// MENU ACTION MESSAGE
 // ============================================================
 function openMsgActionMenu(msgId, hasText, isOwn) {
     state.selectedMsgId = msgId;
@@ -1580,7 +1577,6 @@ document.addEventListener('click', (e) => {
     if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('.msg-bubble')) hideMsgActionMenu();
 });
 
-// Injection du bouton "Copier" dans le menu (FIX v3)
 function ensureCopyButton() {
     const menu = $('msg-action-menu');
     if (!menu || $('btn-msg-copy')) return;
@@ -2449,7 +2445,7 @@ $('input-bg-file').addEventListener('change', async (e) => {
         current.unshift(up.id);
         const data = await api('/me', { method: 'PATCH', body: { backgrounds: current } });
         state.user = data.user;
-        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        localStorage.setItem(USER_KEY, JSON.stringify(state.user));
         renderSettingsMedia();
         refreshUserUi();
         showSettingsFeedback('Fond d\'écran ajouté');
@@ -2754,7 +2750,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ============================================================
-// APPELS — FIX v3 AUDIO/VIDÉO + ICE RETRY
+// APPELS — FIX v4
 // ============================================================
 const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -2939,10 +2935,8 @@ async function startOutgoingCall(type) {
             $('local-video').classList.remove('hidden');
         }
 
-        // ✅ FIX CRITIQUE : envoyer les candidats ICE déjà collectés AVANT que state.call soit prêt
         if (state.localIce.length > 0) scheduleCallPatch();
 
-        // ✅ FIX : marquer "missed" si la sonnerie dure > 45s sans réponse
         const outgoingCallId = data.call.id;
         setTimeout(() => {
             if (state.call && state.call.id === outgoingCallId && state.call.status === 'ringing') {
@@ -2956,7 +2950,6 @@ async function startOutgoingCall(type) {
     }
 }
 
-// ★★ FIX CRITIQUE : state.call AVANT setRemoteDescription ★★
 async function acceptCall(call) {
     try {
         if (window.AndroidBridge && window.AndroidBridge.acceptIncomingCallNative) {
@@ -3004,7 +2997,6 @@ async function acceptCall(call) {
         attachRemoteStream();
     };
 
-    // ★ FIX CRITIQUE : state.call AVANT setRemoteDescription ★
     state.call = { id: call.id, type, role: 'callee', peer, status: 'accepted' };
     state.callStartedAt = Date.now();
 
@@ -3025,7 +3017,6 @@ async function acceptCall(call) {
         body: { id: call.id, status: 'accepted', answer: pc.localDescription }
     });
 
-    // ✅ FIX : envoyer candidats ICE collectés immédiatement après setLocalDescription
     if (state.localIce.length > 0) scheduleCallPatch();
 
     if (state.remoteStream.getTracks().length > 0) {
@@ -3047,7 +3038,6 @@ function showCallUi(peer, statusText) {
     $('call-audio-placeholder').classList.remove('hidden');
 }
 
-// ★ FIX v3 : vidéo TOUJOURS affichée dès qu'un flux existe (audio actif même sans piste vidéo)
 function attachRemoteStream() {
     if (!state.remoteStream || !state.call) return;
     const isVideo = state.call.type === 'video';
@@ -3148,7 +3138,6 @@ async function pollActiveCall() {
     }
 }
 
-// ★ FIX v3 : retry automatique si un candidat échoue + ne pas incrémenter en cas d'échec
 async function processRemoteIce(list) {
     if (!state.pc || !Array.isArray(list)) return;
     if (!state.pc.currentRemoteDescription) return;
@@ -3228,12 +3217,15 @@ function cleanupCall(updateUi = true) {
 }
 
 // ============================================================
-// HOOK NATIF : appel entrant via notification plein écran
+// HOOK NATIF : appel entrant + autoAccept depuis la bannière
 // ============================================================
-window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
+window.ZenoHandleIncomingCall = async (callId, callerId, callerName, autoAccept) => {
     if (!callId) return;
     if (!state.user || !state.token) {
-        state.pendingIncomingCall = { callId, callerId, callerName };
+        state.pendingIncomingCall = {
+            callId, callerId, callerName,
+            autoAccept: !!autoAccept
+        };
         return;
     }
     if (state.incomingCall && state.incomingCall.id === callId) return;
@@ -3246,7 +3238,12 @@ window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
         offer: null, _provisional: true
     };
     state.incomingCall = provisionalCall;
-    showIncomingCall(provisionalCall);
+
+    if (autoAccept) {
+        stopWebRingtone();
+    } else {
+        showIncomingCall(provisionalCall);
+    }
 
     try {
         const data = await api(`/calls?id=${encodeURIComponent(callId)}`);
@@ -3261,7 +3258,15 @@ window.ZenoHandleIncomingCall = async (callId, callerId, callerName) => {
                 }
                 fullCall._provisional = false;
                 state.incomingCall = fullCall;
-                showIncomingCall(fullCall);
+
+                if (autoAccept && fullCall.offer) {
+                    $('incoming-call-overlay').classList.add('hidden');
+                    state.incomingCall = null;
+                    stopWebRingtone();
+                    await acceptCall(fullCall);
+                } else {
+                    showIncomingCall(fullCall);
+                }
             }
         } else if (state.incomingCall && state.incomingCall.id === callId) {
             state.incomingCall = null;
